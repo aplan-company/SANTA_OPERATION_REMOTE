@@ -467,7 +467,11 @@ const DEF = { pat: 0, level: 2, playing: true, speed: 1, bright: 1, color: 'orig
 const SK = 'ny-laser-test-settings-v1';
 let ST = Object.assign({}, DEF, (() => { try { return JSON.parse(localStorage.getItem(SK) || '{}'); } catch (e) { return {}; } })());
 ST.pat = clamp(ST.pat | 0, 0, PAT.length - 1);
-const saveST = () => { try { localStorage.setItem(SK, JSON.stringify(ST)); } catch (e) {} };
+const saveST = (touch = true) => { if (touch) ST._ts = Date.now(); try { localStorage.setItem(SK, JSON.stringify(ST)); } catch (e) {} };
+const PK = 'ny-laser-presets-v1';
+let PRESETS = (() => { try { return JSON.parse(localStorage.getItem(PK) || '{}'); } catch (e) { return {}; } })();
+const savePresets = () => { try { localStorage.setItem(PK, JSON.stringify(PRESETS)); } catch (e) {} };
+const SYNC_KEYS = Object.keys(DEF).filter(k => k !== 'hud');
 
 // ───────── 레이저 최적화: 경로 → 점 스트림
 function colorize(paths, t) {
@@ -733,7 +737,12 @@ function action(a, arg) {
     case 'exportSeq': exportSeq(); break;
     case 'exportPlaylist': exportPlaylist(); break;
     case 'bench': bench(); break;
-    case 'resetSettings': { const keep = ST.pat; ST = Object.assign({}, DEF, { pat: keep }); saveST(); SC.pts = null; pushState(true); break; }
+    case 'resetSettings': { const keep = { pat: ST.pat, level: ST.level, hud: ST.hud }; ST = Object.assign({}, DEF, keep); saveST(); SC.pts = null; resize(); pushState(true); toast('설정을 기본값으로 되돌림 (패턴·단계는 유지)'); break; }
+    case 'applySettings': { if (!arg || typeof arg !== 'object') break; const pl = ST.playlist; SYNC_KEYS.forEach(k => { if (k in arg && typeof arg[k] === typeof DEF[k]) ST[k] = arg[k]; });
+      ST.pat = clamp(ST.pat | 0, 0, PAT.length - 1); ST.level = clamp(ST.level | 0, 0, PAT[ST.pat].lv.length - 1); if (ST.playlist !== pl) { plIdx = 0; plStart = 0; tAnim = 0; } SC.pts = null; saveST(); updHUD(); pushState(true); toast(arg._name ? `프리셋 '${arg._name}' 불러옴` : '리모트에 저장된 설정을 적용함'); break; }
+    case 'presetSave': { if (!arg || !arg.name) break; const S2 = {}; SYNC_KEYS.forEach(k => S2[k] = ST[k]); PRESETS[String(arg.name).slice(0, 40)] = { S: S2, ts: Date.now() }; savePresets(); pushState(true); toast(`프리셋 저장: ${arg.name}`); break; }
+    case 'presetLoad': { const p = PRESETS[arg]; if (p) action('applySettings', Object.assign({}, p.S, { _name: arg })); break; }
+    case 'presetDel': { delete PRESETS[arg]; savePresets(); pushState(true); break; }
     case 'remote': window.open((/player\.html$/.test(location.pathname) ? 'remote.html' : encodeURIComponent('!NY_레이저_테스트_리모트.html')) + '?room=' + ROOM, 'nyLaserRemote', 'width=430,height=920'); break;
     case 'newRoom': ROOM = newRoom(); try { localStorage.setItem('ny-laser-room', ROOM); } catch (e) {} showRoom(); Relay.start(ROOM, 'p', onMsg); break;
     case 'copyRoom': navigator.clipboard.writeText(remoteURL()).then(() => toast('리모트 주소 복사됨'), () => toast('복사 실패')); break;
@@ -764,7 +773,7 @@ addEventListener('storage', e => { if (e.key === CH + ':toPlayer' && e.newValue)
 addEventListener('message', e => { if (e.data && e.data.ch === CH) onMsg(e.data.m); });
 function stateMsg() {
   return { to: 'remote', type: 'state', id: Math.random().toString(36).slice(2), ts: Date.now(), S: ST, M, pl: { name: PL_NAME[ST.playlist], idx: PLAYLISTS[ST.playlist] ? plIdx % PLAYLISTS[ST.playlist].length : -1, n: PLAYLISTS[ST.playlist] ? PLAYLISTS[ST.playlist].length : 0 },
-    pats: PAT.map(p => ({ id: p.id, name: p.name, cat: p.cat, lv: p.lv, q: p.q, v: p.v })), expOrder: EXP_ORDER, expCore: EXP_CORE, expMin: Object.fromEntries(EXP.map(p => [p.id, expMin(p)])), pls: PL_NAME, defs: DEF, room: ROOM, fbN: FB_N, fbAck: FB_ACK.slice(0, 60) };
+    pats: PAT.map(p => ({ id: p.id, name: p.name, cat: p.cat, lv: p.lv, q: p.q, v: p.v })), expOrder: EXP_ORDER, expCore: EXP_CORE, expMin: Object.fromEntries(EXP.map(p => [p.id, expMin(p)])), pls: PL_NAME, defs: DEF, presets: PRESETS, room: ROOM, fbN: FB_N, fbAck: FB_ACK.slice(0, 60) };
 }
 let lastPush = 0;
 function pushState(force) {

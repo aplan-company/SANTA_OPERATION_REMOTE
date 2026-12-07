@@ -43,6 +43,7 @@ input[type=text]{background:#0a0e14;color:#7dffae;border:1px solid #2b3545;borde
 .ob button.on.g{background:#1d5a2e}.ob button.on.y{background:#5a4b12}.ob button.on.r{background:#5f1d1d}
 #expQ{background:#1a1608;border:1px solid #4a3d16;border-radius:8px;padding:8px;color:#ffe9b0;font-size:13px;line-height:1.5}
 #expList button{display:block;width:100%;text-align:left;margin:3px 0;font-size:12.5px;padding:8px}#expList button small{color:#6c7586}
+#psList .pi{display:flex;gap:6px;align-items:center;border-top:1px solid #1d2430;padding:6px 0;font-size:13px}#psList .pi span{flex:1}#psList .pi small{color:#6c7586}#psList button{padding:6px 10px;font-size:12px}
 .fi button{padding:4px 8px;font-size:11px;margin-right:4px}
 </style></head>
 <body>
@@ -120,6 +121,14 @@ input[type=text]{background:#0a0e14;color:#7dffae;border:1px solid #2b3545;borde
 </div>
 
 <div class="card">
+  <h2>설정 저장 · 프리셋</h2>
+  <div class="hint" id="saveInfo">바꾼 값은 자동 저장돼요 (재생 PC + 이 리모트 둘 다). 새로 고치거나 다시 연결해도 마지막 설정이 그대로 남아요.</div>
+  <div class="row" style="margin-top:6px"><input type="text" id="psName" placeholder="프리셋 이름" style="flex:1;font-size:14px;letter-spacing:0;color:#e6e9ef;text-transform:none"><button id="psSave" style="flex:none">지금 설정 저장</button></div>
+  <div id="psList" style="margin-top:6px"></div>
+  <div class="row" style="margin-top:6px"><button id="bReset">기본값으로 되돌리기</button></div>
+</div>
+
+<div class="card">
   <h2>출력</h2>
   <label><span>속도</span><input type="range" id="speed" min="0.1" max="3" step="0.05"><output id="o_speed"></output></label>
   <label><span>밝기</span><input type="range" id="bright" min="0" max="1" step="0.01"><output id="o_bright"></output></label>
@@ -146,7 +155,7 @@ input[type=text]{background:#0a0e14;color:#7dffae;border:1px solid #2b3545;borde
   <label><span>색 변조 지연(점)</span><input type="range" id="colorShift" min="-8" max="8" step="1"><output id="o_colorShift"></output></label>
   <label><span>갈바노 속도 k</span><input type="range" id="galvoK" min="8" max="60" step="1"><output id="o_galvoK"></output></label>
   <label><span>출력 크기</span><input type="range" id="outScale" min="0.1" max="1" step="0.01"><output id="o_outScale"></output></label>
-  <div class="row"><button id="bGalvo">갈바노 관성</button><button data-a="resetSettings">설정 초기화</button></div>
+  <div class="row"><button id="bGalvo">갈바노 관성</button></div>
   </details>
 </div>
 
@@ -305,7 +314,9 @@ function fbExport(recs, kind) {
 
 const CH = 'ny-laser-test-v1';
 const $ = id => document.getElementById(id);
-let S = null, M = null, PATS = [], lastState = 0, built = false, LVN = -1;
+let S = null, M = null, PATS = [], lastState = 0, built = false, LVN = -1, SYNCED = false, SAVED_AT = 0, MSG_UNTIL = 0;
+const LOCAL_S = () => { try { return JSON.parse(localStorage.getItem('ny-laser-remote-lastS') || 'null'); } catch (e) { return null; } };
+let PRES = (() => { try { return JSON.parse(localStorage.getItem('ny-laser-remote-presets') || '{}'); } catch (e) { return {}; } })();
 const HTTP = location.protocol.startsWith('http');
 let SERVER = null;            // bat 로컬 서버로 열렸을 때만
 let FB_ACK = new Set();
@@ -322,12 +333,16 @@ function send(m) {
   try { localStorage.setItem(CH + ':toPlayer', JSON.stringify(m)); } catch (e) {}
   try { opener_ && opener_.postMessage({ ch: CH, m }, '*'); } catch (e) {}
 }
-const set = (k, v) => { if (S) S[k] = v; send({ type: 'set', k, v }); refresh(); };
-const act = a => send({ type: 'action', a });
+const set = (k, v) => { if (S) { S[k] = v; S._ts = Date.now(); try { localStorage.setItem('ny-laser-remote-lastS', JSON.stringify(S)); } catch (e) {} SAVED_AT = S._ts; } send({ type: 'set', k, v }); refresh(); };
+const act = (a, arg) => send({ type: 'action', a, arg });
 
 function onState(m) {
   if (!m || m.type !== 'state' || seen.has(m.id)) return; seen.add(m.id); if (seen.size > 300) seen.clear();
-  lastState = Date.now(); S = m.S; M = m.M; window._pl = m.pl; if (m.pls) window._pls = m.pls;
+  lastState = Date.now(); S = m.S; M = m.M;
+  const mine = LOCAL_S();
+  if (!SYNCED) { SYNCED = true; if (mine && mine._ts && (!m.S._ts || mine._ts > m.S._ts + 1500)) { act('applySettings', mine); $('saveInfo').textContent = '이 리모트에 저장된 최근 설정을 재생 화면에 적용했어요.'; MSG_UNTIL = Date.now() + 5000; } }
+  if (m.S._ts && (!mine || m.S._ts >= (mine._ts || 0))) { try { localStorage.setItem('ny-laser-remote-lastS', JSON.stringify(m.S)); } catch (e) {} SAVED_AT = m.S._ts; }
+  if (m.presets) { PRES = m.presets; try { localStorage.setItem('ny-laser-remote-presets', JSON.stringify(PRES)); } catch (e) {} renderPresets(); } window._pl = m.pl; if (m.pls) window._pls = m.pls;
   if (m.expOrder) { window._expOrder = m.expOrder; window._expCore = m.expCore; window._expMin = m.expMin; }
   if (m.pats && (!built || PATS.length !== m.pats.length)) { PATS = m.pats; build(); }
   if (m.fbAck) { const n = FB_ACK.size; m.fbAck.forEach(id => FB_ACK.add(id)); if (FB_ACK.size !== n) renderFb(); }
@@ -445,5 +460,17 @@ async function renderFb() {
 }
 document.querySelectorAll('button[data-x]').forEach(b => b.onclick = async () => { const r = await FDB.all(); if (!r.length) { $('fbMsg').textContent = '기록이 아직 없어요.'; return; } fbExport(r, b.dataset.x); });
 renderFb();
+// ───────── 프리셋 · 기본값
+function renderPresets() {
+  const ks = Object.keys(PRES).sort((a, b) => (PRES[b].ts || 0) - (PRES[a].ts || 0));
+  $('psList').innerHTML = ks.length ? ks.map(k => `<div class="pi" data-k="${encodeURIComponent(k)}"><span>${k.replace(/</g, '&lt;')} <small>${new Date(PRES[k].ts || 0).toLocaleString().slice(0, 20)} · ${PRES[k].S ? `${(PATS[PRES[k].S.pat] || {}).id || ''} · ${PRES[k].S.kpps}k/${PRES[k].S.fps}fps` : ''}</small></span><button data-l="1">불러오기</button><button data-d="1">삭제</button></div>`).join('') : '<div class="hint">저장된 프리셋 없음</div>';
+  $('psList').querySelectorAll('.pi').forEach(el => { const k = decodeURIComponent(el.dataset.k);
+    el.querySelector('[data-l]').onclick = () => { if (PRES[k] && PRES[k].S) act('applySettings', Object.assign({}, PRES[k].S, { _name: k })); };
+    const d = el.querySelector('[data-d]'); d.onclick = () => { if (d.dataset.arm) { delete PRES[k]; try { localStorage.setItem('ny-laser-remote-presets', JSON.stringify(PRES)); } catch (e) {} act('presetDel', k); renderPresets(); } else { d.dataset.arm = 1; d.textContent = '한 번 더'; } }; });
+}
+$('psSave').onclick = () => { const n = $('psName').value.trim() || `설정 ${new Date().toLocaleTimeString().slice(0, 8)}`; if (!S) { $('saveInfo').textContent = '재생 화면과 연결된 뒤에 저장할 수 있어요.'; return; } const S2 = Object.assign({}, S); delete S2.hud; PRES[n] = { S: S2, ts: Date.now() }; try { localStorage.setItem('ny-laser-remote-presets', JSON.stringify(PRES)); } catch (e) {} act('presetSave', { name: n }); $('psName').value = ''; renderPresets(); $('saveInfo').textContent = `프리셋 '${n}' 저장됨`; MSG_UNTIL = Date.now() + 3000; };
+$('bReset').onclick = () => { const b = $('bReset'); if (b.dataset.arm) { act('resetSettings'); b.dataset.arm = ''; b.textContent = '기본값으로 되돌리기'; } else { b.dataset.arm = 1; b.textContent = '한 번 더 누르면 기본값 (패턴·단계는 유지)'; setTimeout(() => { b.dataset.arm = ''; b.textContent = '기본값으로 되돌리기'; }, 4000); } };
+renderPresets();
+setInterval(() => { if (SAVED_AT && Date.now() > MSG_UNTIL) $('saveInfo').textContent = `자동 저장됨 · ${new Date(SAVED_AT).toLocaleTimeString()} (재생 PC + 이 리모트). 새로 고치거나 다시 연결해도 그대로 남아요.`; }, 1000);
 </script>
 </body></html>
