@@ -39,6 +39,10 @@ input[type=text]{background:#0a0e14;color:#7dffae;border:1px solid #2b3545;borde
 #fbThumbs img,.fi img{height:56px;border-radius:5px;margin:2px}
 .fi{border-top:1px solid #1d2430;padding:8px 0;font-size:12.5px}.fi b{color:#fff}.fi .meta{color:#6c7586;font-size:11px}
 .sync{font-size:11px;margin-left:6px}.sync.y{color:#5dff9a}.sync.n{color:#ffb35a}
+.ob{display:grid;grid-template-columns:72px 1fr 1fr 1fr;gap:4px;align-items:center;margin:4px 0;font-size:12.5px}.ob button{padding:9px 2px;font-size:12.5px}
+.ob button.on.g{background:#1d5a2e}.ob button.on.y{background:#5a4b12}.ob button.on.r{background:#5f1d1d}
+#expQ{background:#1a1608;border:1px solid #4a3d16;border-radius:8px;padding:8px;color:#ffe9b0;font-size:13px;line-height:1.5}
+#expList button{display:block;width:100%;text-align:left;margin:3px 0;font-size:12.5px;padding:8px}#expList button small{color:#6c7586}
 .fi button{padding:4px 8px;font-size:11px;margin-right:4px}
 </style></head>
 <body>
@@ -70,9 +74,25 @@ input[type=text]{background:#0a0e14;color:#7dffae;border:1px solid #2b3545;borde
   <div class="hint" id="lvName"></div>
 </div>
 
+<div class="card" id="expCard">
+  <h2>진단 실험 — 넓게는 되는데 좁게는 안 되는 이유 찾기</h2>
+  <div class="hint">변수 하나만 바꾼 A/B 세트예요. 장비 크기·kpps는 고정하고, 순서대로 틀면서 아래 '실험 답'을 누르세요. ★ = 핵심(먼저).</div>
+  <div class="row" style="margin-top:6px"><button data-a="nextStep">다음 변형 ▶</button><button data-a="expSheet">진행표(재생 화면)</button><button data-a="expZip">실험 ILDA ZIP</button></div>
+  <div id="expTime" class="hint" style="margin-top:6px"></div>
+  <details style="margin-top:6px"><summary>실험 순서 (눌러서 이동)</summary><div id="expList"></div></details>
+</div>
 <div class="card" id="fbCard">
   <h2>피드백 — 이 시퀀스가 실제 장비에서 어떻게 나왔나</h2>
   <div id="fbCtx" class="hint">재생 화면에 연결되면 지금 패턴·단계·설정이 자동으로 붙습니다.</div>
+  <div id="expAns" style="display:none;margin-top:8px">
+    <div id="expQ"></div>
+    <div class="ob"><span>깜빡임</span><button data-o="flicker" data-n="0" class="g">없음</button><button data-o="flicker" data-n="1" class="y">약간</button><button data-o="flicker" data-n="2" class="r">심함</button></div>
+    <div class="ob"><span>모양 왜곡</span><button data-o="distort" data-n="0" class="g">없음</button><button data-o="distort" data-n="1" class="y">약간</button><button data-o="distort" data-n="2" class="r">심함</button></div>
+    <div class="ob"><span>밝기</span><button data-o="dim" data-n="0" class="g">충분</button><button data-o="dim" data-n="1" class="y">어두움</button><button data-o="dim" data-n="2" class="r">매우 어두움</button></div>
+    <div class="ob"><span>잔선·꼬리</span><button data-o="tail" data-n="0" class="g">없음</button><button data-o="tail" data-n="1" class="y">보임</button><button data-o="tail" data-n="2" class="r">심함</button></div>
+    <div class="row" style="margin-top:6px"><button id="expSaveNext" class="primary">저장하고 다음 변형 ▶</button><button id="expSave">저장만</button></div>
+    <div class="hint">메모·사진·태그는 아래에 같이 넣으면 함께 저장돼요.</div>
+  </div>
   <div class="row vd" id="fbV" style="margin-top:8px"><button data-v="ok">👍 사용 가능</button><button data-v="adjust">△ 조정하면 가능</button><button data-v="no">✕ 못 씀</button></div>
   <div class="hint" style="margin-top:8px">어떻게 나왔나 (여러 개)</div>
   <div class="sw" id="fbTags"></div>
@@ -203,17 +223,64 @@ const FDB = (() => {
 // ───────── 피드백 내보내기
 const FB_TAGS = ['잘 나옴', '깜빡임', '어두움', '찌그러짐', '모서리 뭉개짐', '곡선 각짐', '색 밀림·번짐', '선 끊김·점선', '너무 복잡', '움직임 끊김', '크기·위치 틀어짐', '기타'];
 const FB_VERD = { ok: '사용 가능', adjust: '조정하면 가능', no: '못 씀' };
+const OBS_W = { flicker: ['없음', '약간', '심함'], distort: ['없음', '약간', '심함'], dim: ['충분', '어두움', '매우 어두움'], tail: ['없음', '보임', '심함'] };
+const OBS_K = { flicker: '깜빡임', distort: '왜곡', dim: '밝기', tail: '잔선' };
+const obsTxt = o => Object.keys(OBS_K).filter(k => o && o[k] != null).map(k => `${OBS_K[k]} ${OBS_W[k][o[k]]}`).join(' · ');
 function fbCSV(recs) {
   const q = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
-  const head = ['시각', '패턴', '패턴이름', '단계', '단계이름', '판정', '점수', '태그', '메모', '사진수', 'kpps', '목표fps', '예산모드', '보기', '점간격%', '프레임점수', '예산%', '예상Hz', '빔수', '경로수', '색수', '선길이(폭×)', '기기'];
-  const rows = recs.map(r => [r.ts, r.pattern.id, r.pattern.name, r.pattern.level, r.pattern.levelName, FB_VERD[r.verdict] || '', r.score || '', (r.tags || []).join('/'), r.memo, (r.photos || []).length,
+  const head = ['실험변형', '깜빡임(0-2)', '왜곡(0-2)', '어두움(0-2)', '잔선(0-2)', '스캔크기%', '점당이동%', '색전환수', '시각', '패턴', '패턴이름', '단계', '단계이름', '판정', '점수', '태그', '메모', '사진수', 'kpps', '목표fps', '예산모드', '보기', '점간격%', '프레임점수', '예산%', '예상Hz', '빔수', '경로수', '색수', '선길이(폭×)', '기기'];
+  const ob = (r, k) => r.obs && r.obs[k] != null ? r.obs[k] : '';
+  const rows = recs.map(r => [r.exp ? `${r.exp.id}${r.exp.variant} ${r.exp.label}` : '', ob(r, 'flicker'), ob(r, 'distort'), ob(r, 'dim'), ob(r, 'tail'), r.metrics.sizePct ?? '', r.metrics.avgStep ?? '', r.metrics.colorChanges ?? '', r.ts, r.pattern.id, r.pattern.name, r.pattern.level, r.pattern.levelName, FB_VERD[r.verdict] || '', r.score || '', (r.tags || []).join('/'), r.memo, (r.photos || []).length,
     r.settings.kpps, r.settings.fps, r.settings.budget, r.settings.mode, (r.settings.litStep / 2 * 100).toFixed(1), r.metrics.points, r.metrics.usePct, r.metrics.hzEst, r.metrics.beams, r.metrics.paths, r.metrics.colors, r.metrics.litLen, r.device || '']);
   return '﻿' + [head, ...rows].map(r => r.map(q).join(',')).join('\r\n');
+}
+// ───────── 진단 결론: 실험별 효과 + 전체 상관
+function pearson(xs, ys) { const n = xs.length; if (n < 3) return null; const mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n; let sxy = 0, sx = 0, sy = 0; for (let i = 0; i < n; i++) { sxy += (xs[i] - mx) * (ys[i] - my); sx += (xs[i] - mx) ** 2; sy += (ys[i] - my) ** 2; } return sx && sy ? sxy / Math.sqrt(sx * sy) : null; }
+function diagLines(recs) {
+  const ex = recs.filter(r => r.exp && r.obs); if (!ex.length) return [];
+  const L = ['## 진단 실험 결론 (자동 계산)', '', `실험 답 ${ex.length}개. 점수: 0 = 없음, 1 = 약간, 2 = 심함. 같은 변형에 답이 여러 개면 평균.`, ''];
+  const by = {}; ex.forEach(r => ((by[r.exp.id] = by[r.exp.id] || {})[r.exp.idx] = by[r.exp.id][r.exp.idx] || []).push(r));
+  const avg = (a, k) => { const v = a.map(r => r.obs[k]).filter(x => x != null); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; };
+  const eff = { flicker: [], distort: [] };
+  L.push('### 실험별', '');
+  Object.keys(by).sort().forEach(id => { const vs = by[id], idx = Object.keys(vs).map(Number).sort((a, b) => a - b), r0 = vs[idx[0]][0];
+    L.push(`**${id} — 바꾼 변수: ${r0.exp.v}**`, '', '| 변형 | 깜빡임 | 왜곡 | 어두움 | 잔선 | 점 수 | 예상Hz | 스캔크기% | 점당이동% |', '|---|---|---|---|---|---|---|---|---|');
+    idx.forEach(i => { const a = vs[i], m = a[0].metrics, f = k => { const v = avg(a, k); return v == null ? '-' : v.toFixed(1); }; L.push(`| ${a[0].exp.label} | ${f('flicker')} | ${f('distort')} | ${f('dim')} | ${f('tail')} | ${m.points} | ${m.hzEst} | ${m.sizePct ?? '-'} | ${m.avgStep ?? '-'} |`); });
+    if (/^D1[45]$/.test(id)) { // 행렬: 행(첫 변수) 평균 범위 vs 열(둘째 변수) 평균 범위
+      const [rn, cn] = r0.exp.v.split('×').map(x => x.trim()); const row = {}, col = {}; idx.forEach(i => { const k = Math.floor(i / 3), c = i % 3; vs[i].forEach(r => { (row[k] = row[k] || []).push(r); (col[c] = col[c] || []).push(r); }); });
+      ['flicker', 'distort'].forEach(k => { const rr = Object.values(row).map(a => avg(a, k)).filter(v => v != null), cc = Object.values(col).map(a => avg(a, k)).filter(v => v != null); if (rr.length < 2 || cc.length < 2) return; const dr = Math.max(...rr) - Math.min(...rr), dc = Math.max(...cc) - Math.min(...cc);
+        L.push('', `- ${OBS_K[k]}: ${rn} 효과 ${dr.toFixed(1)} vs ${cn} 효과 ${dc.toFixed(1)} → ${Math.abs(dr - dc) < .3 ? '둘 다 비슷하게 영향' : (dr > dc ? `**${rn}** 쪽이 더 큰 원인` : `**${cn}** 쪽이 더 큰 원인`)}`); eff[k].push([rn, dr], [cn, dc]); });
+    } else {
+      ['flicker', 'distort', 'dim'].forEach(k => { const v = idx.map(i => avg(vs[i], k)); const ok = v.filter(x => x != null); if (ok.length < 2) return; const d = Math.max(...ok) - Math.min(...ok); const first = v.findIndex(x => x != null && x >= 1);
+        L.push('', `- ${OBS_K[k]}: 변화 폭 ${d.toFixed(1)} → ${d >= 1 ? `**${r0.exp.v}이(가) ${OBS_K[k]}에 영향 있음**${first >= 0 ? ` (${vs[idx[first]][0].exp.label}부터)` : ''}` : d >= .5 ? `약한 영향` : `${r0.exp.v}은(는) ${OBS_K[k]} 원인이 아님`}`); if (k !== 'dim') eff[k].push([r0.exp.v, d]); });
+    }
+    L.push(''); });
+  // 전체 상관 (지표 ↔ 관찰)
+  const F = { '프레임당 점 수': r => r.metrics.points, '스캔 크기%': r => r.metrics.sizePct, '경로 길이(폭×)': r => r.metrics.litLen * (r.metrics.sizePct ? 1 : 1), '모서리 수': r => r.metrics.corners, '블랭킹(빔) 수': r => r.metrics.beams, '점당 이동%': r => r.metrics.avgStep, '색 전환 수': r => r.metrics.colorChanges };
+  L.push('### 지표와의 상관 (모든 실험 답, |r|이 클수록 관련 큼)', '');
+  const top = {};
+  ['flicker', 'distort'].forEach(k => { const a = ex.filter(r => r.obs[k] != null); const res = Object.entries(F).map(([n, f]) => [n, pearson(a.map(r => +f(r) || 0), a.map(r => r.obs[k]))]).filter(x => x[1] != null).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1]));
+    top[k] = res; L.push(`- ${OBS_K[k]} (${a.length}개): ${res.map(([n, r]) => `${n} ${r.toFixed(2)}`).join(' · ') || '데이터 부족'}`); });
+  // 문턱값
+  const fl = ex.filter(r => r.obs.flicker != null), d = ex.filter(r => r.obs.distort != null);
+  const mx = a => a.length ? Math.max(...a) : null, mn = a => a.length ? Math.min(...a) : null;
+  L.push('', '### 문턱값', '',
+    `- 깜빡임 없음이었던 최대 점 수: ${mx(fl.filter(r => r.obs.flicker === 0).map(r => r.metrics.points)) ?? '-'}점 / 깜빡임(약간 이상) 최소 점 수: ${mn(fl.filter(r => r.obs.flicker >= 1).map(r => r.metrics.points)) ?? '-'}점 (${[...new Set(ex.map(r => r.settings.kpps))].join(', ')}kpps 기준)`,
+    `- 왜곡 없음이었던 최대 점당 이동: ${mx(d.filter(r => r.obs.distort === 0).map(r => r.metrics.avgStep)) ?? '-'}% / 왜곡(약간 이상) 최소 점당 이동: ${mn(d.filter(r => r.obs.distort >= 1).map(r => r.metrics.avgStep)) ?? '-'}%`, '');
+  // 한 줄 결론
+  const best = k => { const e = eff[k].filter(x => x[1] >= 1).sort((a, b) => b[1] - a[1]).map(x => x[0]); const c = (top[k] || []).filter(x => Math.abs(x[1]) >= .5).map(x => `${x[0]}(r=${x[1].toFixed(2)})`); return { e: [...new Set(e)], c }; };
+  const bf = best('flicker'), bd = best('distort'); const noSize = eff.flicker.filter(x => /크기/.test(x[0]) && x[1] < .5).length;
+  L.push('### 한 줄 결론', '',
+    `- **깜빡임 원인**: ${bf.e.length ? bf.e.join(', ') : '아직 뚜렷하지 않음'}${bf.c.length ? ` · 지표로는 ${bf.c.join(', ')}` : ''}${noSize ? ' · 크기만 바꿨을 때는 깜빡임이 거의 안 변함 → 크기 자체보다 점 수·경로 쪽' : ''}`,
+    `- **모양 왜곡 원인**: ${bd.e.length ? bd.e.join(', ') : '아직 뚜렷하지 않음'}${bd.c.length ? ` · 지표로는 ${bd.c.join(', ')}` : ''}`,
+    '- 해석 가이드: 깜빡임은 보통 "한 프레임을 그리는 데 필요한 점 수(= 경로 길이 + 블랭킹 + 체류)"가 장비 kpps를 넘을 때, 왜곡(모서리 둥글어짐·넘침)은 "점 하나당 이동 각도(= 크기 × 점 간격)"와 꺾임이 갈바노 속도를 넘을 때 생깁니다. 위 표가 이 가설과 맞는지 확인하세요.', '');
+  return L;
 }
 function fbMD(recs) {
   const L = []; const now = new Date().toISOString();
   L.push('# 뉴욕편 레이저 장비 테스트 피드백', '', `내보낸 시각: ${now} · 기록 ${recs.length}개`, '',
     '> Claude용 메모: 각 기록은 재생 HTML(!NY_레이저_테스트_재생)의 패턴·단계를 실제 장비로 출력해 본 결과다. 점 수·예상 Hz·태그를 보고 레이저 디자인(점 예산, 동시 빔 수, 곡선 정밀도, 색, 속도, 깜빡임 주기)의 실제 한계를 정할 것.', '');
+  diagLines(recs).forEach(x => L.push(x));
   const ok = recs.filter(r => r.verdict === 'ok'), bad = recs.filter(r => r.verdict === 'no'), flick = recs.filter(r => (r.tags || []).includes('깜빡임'));
   const mx = a => a.length ? Math.max(...a) : null, mn = a => a.length ? Math.min(...a) : null;
   L.push('## 한계 요약 (자동 계산)', '',
@@ -238,7 +305,7 @@ function fbExport(recs, kind) {
 
 const CH = 'ny-laser-test-v1';
 const $ = id => document.getElementById(id);
-let S = null, M = null, PATS = [], lastState = 0, built = false;
+let S = null, M = null, PATS = [], lastState = 0, built = false, LVN = -1;
 const HTTP = location.protocol.startsWith('http');
 let SERVER = null;            // bat 로컬 서버로 열렸을 때만
 let FB_ACK = new Set();
@@ -261,6 +328,7 @@ const act = a => send({ type: 'action', a });
 function onState(m) {
   if (!m || m.type !== 'state' || seen.has(m.id)) return; seen.add(m.id); if (seen.size > 300) seen.clear();
   lastState = Date.now(); S = m.S; M = m.M; window._pl = m.pl; if (m.pls) window._pls = m.pls;
+  if (m.expOrder) { window._expOrder = m.expOrder; window._expCore = m.expCore; window._expMin = m.expMin; }
   if (m.pats && (!built || PATS.length !== m.pats.length)) { PATS = m.pats; build(); }
   if (m.fbAck) { const n = FB_ACK.size; m.fbAck.forEach(id => FB_ACK.add(id)); if (FB_ACK.size !== n) renderFb(); }
   if (m.room && !$('roomIn').value) $('roomIn').value = m.room;
@@ -278,8 +346,10 @@ function build() {
   built = true;
   const mk = (p, i) => { const b = document.createElement('button'); b.innerHTML = `${p.id} ${p.name}<small>${p.lv.join(' · ')}</small>`; b.onclick = () => set('pat', i); b.dataset.pi = i; return b; };
   $('gT').innerHTML = ''; $('gS').innerHTML = '';
-  PATS.forEach((p, i) => (p.cat === 'test' ? $('gT') : $('gS')).appendChild(mk(p, i)));
-  $('lv').innerHTML = ''; for (let l = 0; l < 5; l++) { const b = document.createElement('button'); b.textContent = l + 1; b.onclick = () => set('level', l); b.dataset.l = l; $('lv').appendChild(b); }
+  PATS.forEach((p, i) => { if (p.cat !== 'exp') (p.cat === 'test' ? $('gT') : $('gS')).appendChild(mk(p, i)); });
+  LVN = -1;
+  const EL = $('expList'); EL.innerHTML = ''; (window._expOrder || []).forEach((id, i) => { const pi = PATS.findIndex(q => q.id === id), p = PATS[pi]; if (!p) return; const b = document.createElement('button'); b.dataset.pi = pi; b.innerHTML = `${i + 1}. ${p.id} ${p.name}${(window._expCore || []).includes(id) ? ' ★' : ''} <small>· ${p.v} · 약 ${(window._expMin || {})[id] || '?'}분</small>`; b.onclick = () => { set('pat', pi); set('level', 0); }; EL.appendChild(b); });
+  const tot = (window._expOrder || []).reduce((a, id) => a + ((window._expMin || {})[id] || 0), 0), core = (window._expCore || []).reduce((a, id) => a + ((window._expMin || {})[id] || 0), 0); $('expTime').textContent = `전체 ${(window._expOrder || []).length}개 약 ${Math.round(tot)}분 · 핵심 ${(window._expCore || []).length}개(${(window._expCore || []).join(', ')}) 약 ${Math.round(core)}분`;
   $('pls').innerHTML = ''; Object.entries(window._pls || {}).forEach(([k, n]) => { const b = document.createElement('button'); b.textContent = n; b.style.fontSize = '12px'; b.dataset.pl = k; b.onclick = () => set('playlist', k); $('pls').appendChild(b); });
   $('colors').innerHTML = ''; COLORS.forEach(([k, n]) => { const b = document.createElement('button'); b.textContent = n; b.dataset.c = k; b.onclick = () => set('color', k); $('colors').appendChild(b); });
   $('kq').innerHTML = ''; KQ.forEach(k => { const b = document.createElement('button'); b.textContent = k + 'k'; b.dataset.k = k; b.onclick = () => set('kpps', k); $('kq').appendChild(b); });
@@ -296,7 +366,10 @@ function refresh() {
     $('verd').innerHTML = `<span class="badge ${M.verdict[0]}">${M.verdict[1]}</span>` + (S.budget === 'fit' && M.fit > 1 ? ` <span class="hint">예산 맞춤: 원래 ${f0(M.raw)}점 → 간격 ×${M.fit.toFixed(2)}</span>` : ''); }
   $('bPlay').textContent = S.playing ? '❚❚ 정지' : '▶ 재생'; $('bPlay').classList.toggle('on', S.playing);
   document.querySelectorAll('#gT button,#gS button').forEach(b => b.classList.toggle('on', +b.dataset.pi === S.pat));
+  if (p && (LVN !== S.pat)) { LVN = S.pat; $('lv').innerHTML = ''; p.lv.forEach((n, l) => { const b = document.createElement('button'); b.textContent = p.cat === 'exp' ? 'ABCDEFGHI'[l] : l + 1; b.title = n; b.onclick = () => set('level', l); b.dataset.l = l; $('lv').appendChild(b); }); }
   document.querySelectorAll('#lv button').forEach(b => b.classList.toggle('on', +b.dataset.l === S.level));
+  document.querySelectorAll('#expList button').forEach(b => b.classList.toggle('on', +b.dataset.pi === S.pat));
+  const isExp = p && p.cat === 'exp'; $('expAns').style.display = isExp ? 'block' : 'none'; if (isExp) $('expQ').innerHTML = `<b>${p.id} ${p.name} — ${p.lv[S.level]}</b> (${S.level + 1}/${p.lv.length})<br>${p.q}`;
   $('lvName').textContent = p ? p.lv.map((n, i) => `${i + 1}=${n}`).join('  ') : '';
   document.querySelectorAll('#pls button').forEach(b => b.classList.toggle('on', b.dataset.pl === S.playlist));
   document.querySelectorAll('#colors button').forEach(b => b.classList.toggle('on', b.dataset.c === S.color));
@@ -340,21 +413,29 @@ function drawThumbs() { $('fbThumbs').innerHTML = FB.photos.map((u, i) => `<img 
 function ctxSnap() {
   if (!S || !M || !PATS[S.pat]) return null; const p = PATS[S.pat];
   const pick = ['kpps', 'fps', 'budget', 'mode', 'litStep', 'blankStep', 'cornerDwell', 'endDwell', 'dotDwell', 'colorShift', 'galvo', 'galvoK', 'outScale', 'speed', 'bright', 'color'];
-  return { pattern: { id: p.id, name: p.name, cat: p.cat, level: S.level + 1, levelName: p.lv[S.level] }, playlist: S.playlist, settings: Object.fromEntries(pick.map(k => [k, S[k]])),
-    metrics: { points: M.points, budget: M.B, usePct: Math.round(M.use * 100), hzEst: +(M.fpsEst > 500 ? 500 : M.fpsEst).toFixed(1), beams: M.beams, paths: M.paths, colors: M.colors, corners: M.corners, litLen: +M.litLen.toFixed(2), blankLen: +M.blankLen.toFixed(2), simVerdict: M.verdict[1], fitScale: +(M.fit || 1).toFixed(2) } };
+  return { exp: p.cat === 'exp' ? { id: p.id, v: p.v, variant: 'ABCDEFGHI'[S.level], idx: S.level, n: p.lv.length, label: p.lv[S.level] } : null, pattern: { id: p.id, name: p.name, cat: p.cat, level: S.level + 1, levelName: p.lv[S.level] }, playlist: S.playlist, settings: Object.fromEntries(pick.map(k => [k, S[k]])),
+    metrics: { points: M.points, budget: M.B, usePct: Math.round(M.use * 100), hzEst: +(M.fpsEst > 500 ? 500 : M.fpsEst).toFixed(1), sizePct: Math.round(M.sizePct || 0), avgStep: +(M.avgStep || 0).toFixed(3), colorChanges: M.colorChanges || 0, beams: M.beams, paths: M.paths, colors: M.colors, corners: M.corners, litLen: +M.litLen.toFixed(2), blankLen: +M.blankLen.toFixed(2), simVerdict: M.verdict[1], fitScale: +(M.fit || 1).toFixed(2) } };
 }
 setInterval(() => { const c = ctxSnap(); if (c) $('fbCtx').innerHTML = `지금: <b>${c.pattern.id} ${c.pattern.name} · ${c.pattern.level}단계 (${c.pattern.levelName})</b><br>${c.metrics.points.toLocaleString()}점 · 예산 ${c.metrics.usePct}% · 예상 ${c.metrics.hzEst}Hz · 빔 ${c.metrics.beams} · ${c.settings.kpps}kpps/${c.settings.fps}fps · ${c.settings.budget === 'fit' ? '예산 맞춤' : '제한 없음'}`; }, 500);
-$('fbSave').onclick = async () => {
+const OBS = {};
+document.querySelectorAll('.ob button').forEach(b => b.onclick = () => { const k = b.dataset.o, n = +b.dataset.n; OBS[k] = OBS[k] === n ? undefined : n; document.querySelectorAll(`.ob button[data-o=${k}]`).forEach(x => x.classList.toggle('on', +x.dataset.n === OBS[k])); });
+$('expSave').onclick = () => saveRec(false); $('expSaveNext').onclick = () => saveRec(true);
+$('fbSave').onclick = () => saveRec(false);
+async function saveRec(next) {
   const c = ctxSnap(); if (!c) { $('fbMsg').textContent = '재생 화면과 연결된 뒤에 저장할 수 있어요.'; return; }
-  if (!FB.v && !FB.tags.size && !$('fbMemo').value.trim()) { $('fbMsg').textContent = '판정·태그·메모 중 하나는 넣어 주세요.'; return; }
-  const rec = Object.assign({ id: uid(), ts: new Date().toISOString(), device: /Mobi|Android|iPhone/.test(navigator.userAgent) ? '폰' : 'PC', verdict: FB.v, score: FB.score, tags: [...FB.tags], memo: $('fbMemo').value.trim(), photos: FB.photos.slice() }, c);
+  const hasObs = c.exp && Object.values(OBS).some(v => v !== undefined);
+  if (!hasObs && !FB.v && !FB.tags.size && !$('fbMemo').value.trim()) { $('fbMsg').textContent = c.exp ? '실험 답(깜빡임·왜곡·밝기·잔선) 중 하나는 눌러 주세요.' : '판정·태그·메모 중 하나는 넣어 주세요.'; return; }
+  const obs = c.exp ? { flicker: OBS.flicker, distort: OBS.distort, dim: OBS.dim, tail: OBS.tail } : null;
+  const rec = Object.assign({ id: uid(), ts: new Date().toISOString(), device: /Mobi|Android|iPhone/.test(navigator.userAgent) ? '폰' : 'PC', verdict: FB.v, score: FB.score, tags: [...FB.tags], memo: $('fbMemo').value.trim(), photos: FB.photos.slice(), obs }, c);
+  Object.keys(OBS).forEach(k => delete OBS[k]); document.querySelectorAll('.ob button').forEach(b => b.classList.remove('on'));
+  if (next) act('nextStep');
   await FDB.put(rec); send({ type: 'feedback', rec });
   FB.v = ''; FB.tags.clear(); FB.score = 0; FB.photos = []; $('fbMemo').value = ''; drawThumbs(); document.querySelectorAll('#fbV button,#fbTags button,#fbScore button').forEach(b => b.classList.remove('on'));
-  $('fbMsg').textContent = `저장됨: ${rec.pattern.id} ${rec.pattern.level}단계 · ${FB_VERD[rec.verdict] || '판정 없음'}`; renderFb();
-};
+  $('fbMsg').textContent = `저장됨: ${rec.pattern.id} ${rec.exp ? rec.exp.variant : rec.pattern.level + '단계'} · ${rec.obs ? obsTxt(rec.obs) : (FB_VERD[rec.verdict] || '판정 없음')}${next ? ' → 다음 변형' : ''}`; renderFb();
+}
 async function renderFb() {
   const recs = await FDB.all().catch(() => []); $('fbCount').textContent = recs.length;
-  $('fbList').innerHTML = recs.slice(0, 80).map(r => `<div class="fi" data-id="${r.id}"><b>${r.pattern.id} ${r.pattern.name} · ${r.pattern.level}단계</b> ${FB_VERD[r.verdict] ? '· ' + FB_VERD[r.verdict] : ''} ${r.score ? '★' + r.score : ''}
+  $('fbList').innerHTML = recs.slice(0, 80).map(r => `<div class="fi" data-id="${r.id}"><b>${r.pattern.id} ${r.pattern.name} · ${r.exp ? r.exp.label : r.pattern.level + '단계'}</b>${r.obs ? ' · ' + obsTxt(r.obs) : ''} ${FB_VERD[r.verdict] ? '· ' + FB_VERD[r.verdict] : ''} ${r.score ? '★' + r.score : ''}
     <span class="sync ${FB_ACK.has(r.id) ? 'y' : 'n'}">${FB_ACK.has(r.id) ? '✓ PC 저장됨' : '이 기기에만'}</span><br>${(r.tags || []).join(', ')}${r.memo ? '<br>' + r.memo.replace(/</g, '&lt;') : ''}
     <div class="meta">${r.ts.replace('T', ' ').slice(0, 16)} · ${r.metrics.points}점 · ${r.metrics.hzEst}Hz · ${r.settings.kpps}k/${r.settings.fps}fps</div>${(r.photos || []).map(u => `<img src="${u}">`).join('')}
     <div>${FB_ACK.has(r.id) ? '' : '<button data-re="1">PC로 다시 보내기</button>'}<button data-del="1">삭제</button></div></div>`).join('');

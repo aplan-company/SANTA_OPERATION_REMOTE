@@ -22,6 +22,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #bench{position:fixed;inset:30px;background:rgba(6,8,12,.96);border:1px solid #2b3545;border-radius:8px;padding:14px;overflow:auto;display:none;font-size:12px}
 #bench table{border-collapse:collapse;width:100%}#bench th,#bench td{border-bottom:1px solid #1b2230;padding:3px 6px;text-align:right}#bench th:first-child,#bench td:first-child{text-align:left}
 #bench td.c{font-weight:600}
+#qbox{position:fixed;left:50%;top:10px;transform:translateX(-50%);max-width:min(760px,60vw);background:rgba(20,16,6,.86);border:1px solid #5a4a1a;border-radius:10px;padding:8px 14px;font-size:14px;line-height:1.5;color:#ffe9b0;display:none;text-align:center}
+#qbox b{font-size:22px;color:#fff;display:block}#qbox small{color:#b9a77a;font-size:12px}
 #toast{position:fixed;right:14px;top:14px;background:#14301f;color:#7dffae;padding:8px 12px;border-radius:6px;font-size:12px;display:none}
 .hidden{display:none!important}
 </style></head>
@@ -39,7 +41,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
     <button data-a="mode">보기 전환</button><button data-a="budget">예산 모드</button><button data-a="pts">점 표시</button>
     <button data-a="remote">리모트 창 열기</button><br>
     <button data-a="exportFrame">ILDA: 현재 프레임</button><button data-a="exportSeq">ILDA: 이 패턴 N초</button><button data-a="exportPlaylist">ILDA: 쇼 데모 전체</button>
-    <button data-a="bench">전체 패턴 수치표</button>
+    <button data-a="bench">전체 패턴 수치표</button><br>
+    <b style="color:#ffd27a;font-size:11px">진단 실험</b> <button data-a="expSheet">실험 진행표</button><button data-a="expZip">실험 ILDA 묶음(ZIP)</button><button data-a="nextStep">다음 변형 ▶</button>
   </div>
   <div class="sec">폰·다른 기기 리모트 (인터넷 경유)</div>
   <div style="display:flex;gap:10px;align-items:center"><div id="qr" style="background:#fff;line-height:0;border-radius:4px;flex:none"></div>
@@ -50,6 +53,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
   <div id="conn">연결: -</div>
   <div id="keys">←/→ 패턴 · ↑/↓ 단계 · Space 재생 · M 보기 · B 예산 · P 점 · H 숨김 · F 전체화면 · E ILDA · R 리모트</div>
 </div>
+<div id="qbox"></div>
 <div id="bar"></div>
 <div id="bench"></div>
 <div id="toast"></div>
@@ -116,17 +120,64 @@ const FDB = (() => {
 // ───────── 피드백 내보내기
 const FB_TAGS = ['잘 나옴', '깜빡임', '어두움', '찌그러짐', '모서리 뭉개짐', '곡선 각짐', '색 밀림·번짐', '선 끊김·점선', '너무 복잡', '움직임 끊김', '크기·위치 틀어짐', '기타'];
 const FB_VERD = { ok: '사용 가능', adjust: '조정하면 가능', no: '못 씀' };
+const OBS_W = { flicker: ['없음', '약간', '심함'], distort: ['없음', '약간', '심함'], dim: ['충분', '어두움', '매우 어두움'], tail: ['없음', '보임', '심함'] };
+const OBS_K = { flicker: '깜빡임', distort: '왜곡', dim: '밝기', tail: '잔선' };
+const obsTxt = o => Object.keys(OBS_K).filter(k => o && o[k] != null).map(k => `${OBS_K[k]} ${OBS_W[k][o[k]]}`).join(' · ');
 function fbCSV(recs) {
   const q = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
-  const head = ['시각', '패턴', '패턴이름', '단계', '단계이름', '판정', '점수', '태그', '메모', '사진수', 'kpps', '목표fps', '예산모드', '보기', '점간격%', '프레임점수', '예산%', '예상Hz', '빔수', '경로수', '색수', '선길이(폭×)', '기기'];
-  const rows = recs.map(r => [r.ts, r.pattern.id, r.pattern.name, r.pattern.level, r.pattern.levelName, FB_VERD[r.verdict] || '', r.score || '', (r.tags || []).join('/'), r.memo, (r.photos || []).length,
+  const head = ['실험변형', '깜빡임(0-2)', '왜곡(0-2)', '어두움(0-2)', '잔선(0-2)', '스캔크기%', '점당이동%', '색전환수', '시각', '패턴', '패턴이름', '단계', '단계이름', '판정', '점수', '태그', '메모', '사진수', 'kpps', '목표fps', '예산모드', '보기', '점간격%', '프레임점수', '예산%', '예상Hz', '빔수', '경로수', '색수', '선길이(폭×)', '기기'];
+  const ob = (r, k) => r.obs && r.obs[k] != null ? r.obs[k] : '';
+  const rows = recs.map(r => [r.exp ? `${r.exp.id}${r.exp.variant} ${r.exp.label}` : '', ob(r, 'flicker'), ob(r, 'distort'), ob(r, 'dim'), ob(r, 'tail'), r.metrics.sizePct ?? '', r.metrics.avgStep ?? '', r.metrics.colorChanges ?? '', r.ts, r.pattern.id, r.pattern.name, r.pattern.level, r.pattern.levelName, FB_VERD[r.verdict] || '', r.score || '', (r.tags || []).join('/'), r.memo, (r.photos || []).length,
     r.settings.kpps, r.settings.fps, r.settings.budget, r.settings.mode, (r.settings.litStep / 2 * 100).toFixed(1), r.metrics.points, r.metrics.usePct, r.metrics.hzEst, r.metrics.beams, r.metrics.paths, r.metrics.colors, r.metrics.litLen, r.device || '']);
   return '﻿' + [head, ...rows].map(r => r.map(q).join(',')).join('\r\n');
+}
+// ───────── 진단 결론: 실험별 효과 + 전체 상관
+function pearson(xs, ys) { const n = xs.length; if (n < 3) return null; const mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n; let sxy = 0, sx = 0, sy = 0; for (let i = 0; i < n; i++) { sxy += (xs[i] - mx) * (ys[i] - my); sx += (xs[i] - mx) ** 2; sy += (ys[i] - my) ** 2; } return sx && sy ? sxy / Math.sqrt(sx * sy) : null; }
+function diagLines(recs) {
+  const ex = recs.filter(r => r.exp && r.obs); if (!ex.length) return [];
+  const L = ['## 진단 실험 결론 (자동 계산)', '', `실험 답 ${ex.length}개. 점수: 0 = 없음, 1 = 약간, 2 = 심함. 같은 변형에 답이 여러 개면 평균.`, ''];
+  const by = {}; ex.forEach(r => ((by[r.exp.id] = by[r.exp.id] || {})[r.exp.idx] = by[r.exp.id][r.exp.idx] || []).push(r));
+  const avg = (a, k) => { const v = a.map(r => r.obs[k]).filter(x => x != null); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; };
+  const eff = { flicker: [], distort: [] };
+  L.push('### 실험별', '');
+  Object.keys(by).sort().forEach(id => { const vs = by[id], idx = Object.keys(vs).map(Number).sort((a, b) => a - b), r0 = vs[idx[0]][0];
+    L.push(`**${id} — 바꾼 변수: ${r0.exp.v}**`, '', '| 변형 | 깜빡임 | 왜곡 | 어두움 | 잔선 | 점 수 | 예상Hz | 스캔크기% | 점당이동% |', '|---|---|---|---|---|---|---|---|---|');
+    idx.forEach(i => { const a = vs[i], m = a[0].metrics, f = k => { const v = avg(a, k); return v == null ? '-' : v.toFixed(1); }; L.push(`| ${a[0].exp.label} | ${f('flicker')} | ${f('distort')} | ${f('dim')} | ${f('tail')} | ${m.points} | ${m.hzEst} | ${m.sizePct ?? '-'} | ${m.avgStep ?? '-'} |`); });
+    if (/^D1[45]$/.test(id)) { // 행렬: 행(첫 변수) 평균 범위 vs 열(둘째 변수) 평균 범위
+      const [rn, cn] = r0.exp.v.split('×').map(x => x.trim()); const row = {}, col = {}; idx.forEach(i => { const k = Math.floor(i / 3), c = i % 3; vs[i].forEach(r => { (row[k] = row[k] || []).push(r); (col[c] = col[c] || []).push(r); }); });
+      ['flicker', 'distort'].forEach(k => { const rr = Object.values(row).map(a => avg(a, k)).filter(v => v != null), cc = Object.values(col).map(a => avg(a, k)).filter(v => v != null); if (rr.length < 2 || cc.length < 2) return; const dr = Math.max(...rr) - Math.min(...rr), dc = Math.max(...cc) - Math.min(...cc);
+        L.push('', `- ${OBS_K[k]}: ${rn} 효과 ${dr.toFixed(1)} vs ${cn} 효과 ${dc.toFixed(1)} → ${Math.abs(dr - dc) < .3 ? '둘 다 비슷하게 영향' : (dr > dc ? `**${rn}** 쪽이 더 큰 원인` : `**${cn}** 쪽이 더 큰 원인`)}`); eff[k].push([rn, dr], [cn, dc]); });
+    } else {
+      ['flicker', 'distort', 'dim'].forEach(k => { const v = idx.map(i => avg(vs[i], k)); const ok = v.filter(x => x != null); if (ok.length < 2) return; const d = Math.max(...ok) - Math.min(...ok); const first = v.findIndex(x => x != null && x >= 1);
+        L.push('', `- ${OBS_K[k]}: 변화 폭 ${d.toFixed(1)} → ${d >= 1 ? `**${r0.exp.v}이(가) ${OBS_K[k]}에 영향 있음**${first >= 0 ? ` (${vs[idx[first]][0].exp.label}부터)` : ''}` : d >= .5 ? `약한 영향` : `${r0.exp.v}은(는) ${OBS_K[k]} 원인이 아님`}`); if (k !== 'dim') eff[k].push([r0.exp.v, d]); });
+    }
+    L.push(''); });
+  // 전체 상관 (지표 ↔ 관찰)
+  const F = { '프레임당 점 수': r => r.metrics.points, '스캔 크기%': r => r.metrics.sizePct, '경로 길이(폭×)': r => r.metrics.litLen * (r.metrics.sizePct ? 1 : 1), '모서리 수': r => r.metrics.corners, '블랭킹(빔) 수': r => r.metrics.beams, '점당 이동%': r => r.metrics.avgStep, '색 전환 수': r => r.metrics.colorChanges };
+  L.push('### 지표와의 상관 (모든 실험 답, |r|이 클수록 관련 큼)', '');
+  const top = {};
+  ['flicker', 'distort'].forEach(k => { const a = ex.filter(r => r.obs[k] != null); const res = Object.entries(F).map(([n, f]) => [n, pearson(a.map(r => +f(r) || 0), a.map(r => r.obs[k]))]).filter(x => x[1] != null).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1]));
+    top[k] = res; L.push(`- ${OBS_K[k]} (${a.length}개): ${res.map(([n, r]) => `${n} ${r.toFixed(2)}`).join(' · ') || '데이터 부족'}`); });
+  // 문턱값
+  const fl = ex.filter(r => r.obs.flicker != null), d = ex.filter(r => r.obs.distort != null);
+  const mx = a => a.length ? Math.max(...a) : null, mn = a => a.length ? Math.min(...a) : null;
+  L.push('', '### 문턱값', '',
+    `- 깜빡임 없음이었던 최대 점 수: ${mx(fl.filter(r => r.obs.flicker === 0).map(r => r.metrics.points)) ?? '-'}점 / 깜빡임(약간 이상) 최소 점 수: ${mn(fl.filter(r => r.obs.flicker >= 1).map(r => r.metrics.points)) ?? '-'}점 (${[...new Set(ex.map(r => r.settings.kpps))].join(', ')}kpps 기준)`,
+    `- 왜곡 없음이었던 최대 점당 이동: ${mx(d.filter(r => r.obs.distort === 0).map(r => r.metrics.avgStep)) ?? '-'}% / 왜곡(약간 이상) 최소 점당 이동: ${mn(d.filter(r => r.obs.distort >= 1).map(r => r.metrics.avgStep)) ?? '-'}%`, '');
+  // 한 줄 결론
+  const best = k => { const e = eff[k].filter(x => x[1] >= 1).sort((a, b) => b[1] - a[1]).map(x => x[0]); const c = (top[k] || []).filter(x => Math.abs(x[1]) >= .5).map(x => `${x[0]}(r=${x[1].toFixed(2)})`); return { e: [...new Set(e)], c }; };
+  const bf = best('flicker'), bd = best('distort'); const noSize = eff.flicker.filter(x => /크기/.test(x[0]) && x[1] < .5).length;
+  L.push('### 한 줄 결론', '',
+    `- **깜빡임 원인**: ${bf.e.length ? bf.e.join(', ') : '아직 뚜렷하지 않음'}${bf.c.length ? ` · 지표로는 ${bf.c.join(', ')}` : ''}${noSize ? ' · 크기만 바꿨을 때는 깜빡임이 거의 안 변함 → 크기 자체보다 점 수·경로 쪽' : ''}`,
+    `- **모양 왜곡 원인**: ${bd.e.length ? bd.e.join(', ') : '아직 뚜렷하지 않음'}${bd.c.length ? ` · 지표로는 ${bd.c.join(', ')}` : ''}`,
+    '- 해석 가이드: 깜빡임은 보통 "한 프레임을 그리는 데 필요한 점 수(= 경로 길이 + 블랭킹 + 체류)"가 장비 kpps를 넘을 때, 왜곡(모서리 둥글어짐·넘침)은 "점 하나당 이동 각도(= 크기 × 점 간격)"와 꺾임이 갈바노 속도를 넘을 때 생깁니다. 위 표가 이 가설과 맞는지 확인하세요.', '');
+  return L;
 }
 function fbMD(recs) {
   const L = []; const now = new Date().toISOString();
   L.push('# 뉴욕편 레이저 장비 테스트 피드백', '', `내보낸 시각: ${now} · 기록 ${recs.length}개`, '',
     '> Claude용 메모: 각 기록은 재생 HTML(!NY_레이저_테스트_재생)의 패턴·단계를 실제 장비로 출력해 본 결과다. 점 수·예상 Hz·태그를 보고 레이저 디자인(점 예산, 동시 빔 수, 곡선 정밀도, 색, 속도, 깜빡임 주기)의 실제 한계를 정할 것.', '');
+  diagLines(recs).forEach(x => L.push(x));
   const ok = recs.filter(r => r.verdict === 'ok'), bad = recs.filter(r => r.verdict === 'no'), flick = recs.filter(r => (r.tags || []).includes('깜빡임'));
   const mx = a => a.length ? Math.max(...a) : null, mn = a => a.length ? Math.min(...a) : null;
   L.push('## 한계 요약 (자동 계산)', '',
@@ -346,15 +397,69 @@ S('S12', '단면 링 상승 (여신상)', 'v14 59~60마디: 동상 높이별 단
     const front = [], back = []; for (let k = 0; k <= 24; k++) { const a = Math.PI + k / 24 * Math.PI; front.push([cx + Math.cos(a)*r, y + Math.sin(a)*ry]); back.push([cx - Math.cos(a)*r, y - Math.sin(a)*ry]); }
     o.push(P_(front, C.cyan)); o.push(P_(back, mulc(C.cyan, .3))); }
   return o; });
+// ═════ 진단 실험 (변수 하나만 바꾸는 A/B 세트) — player.html의 /*EXP*/ 자리에 들어감 ═════
+// 각 실험: lv = 변형 A,B,C… / q = 현장 질문 / v = 바꾸는 변수 / still = 정지 도형(ILDA 1프레임)
+// gen이 돌려주는 배열에 .post(출력 단계 크기 배율, 점 수 고정) · .opt(점 생성 규칙 덮어쓰기)를 붙일 수 있음
+const EXP = [];
+const E = (id, name, v, q, lv, gen, still = true) => { const p = { id, cat: 'exp', name, desc: q, v, q, lv, gen, still }; EXP.push(p); PAT.push(p); };
+const withP = (paths, post, opt) => { paths.post = post; paths.opt = opt; return paths; };
+const SQ = s => [[-s, -s], [s, -s], [s, s], [-s, s]];
+const scalePts = (pts, k) => pts.map(([x, y]) => [x * k, y * k]);
+function perimNorm(pts, P) { const L = polyLen(pts, true); return scalePts(pts, P / L); }
+function starPts(n, r0, r1) { const o = []; for (let i = 0; i < n * 2; i++) { const a = Math.PI / 2 + i / (n * 2) * TAU, r = i % 2 ? r1 : r0; o.push([Math.cos(a) * r, Math.sin(a) * r]); } return o; }
+function roundSq(s, rr, n = 6) { const o = []; for (const [cx, cy, a0] of [[s - rr, -s + rr, -Math.PI / 2], [s - rr, s - rr, 0], [-s + rr, s - rr, Math.PI / 2], [-s + rr, -s + rr, Math.PI]]) for (let k = 0; k <= n; k++) { const a = a0 + k / n * Math.PI / 2; o.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]); } return o; }
+const BASE_SHAPE = k => [P_(scalePts(SQ(.7), k), C.green, true), P_(circlePts(0, 0, .6 * k, 48), C.cyan, true)];
+const repeatLoop = (pts, k) => { const o = []; for (let i = 0; i < k; i++) o.push(...pts); o.push(pts[0]); return o; };
+const LET = 'ABCDEFGHI';
+const lab = arr => arr.map((s, i) => `${LET[i]} · ${s}`);
+
+E('D01', '크기만 (점 수 고정)', '스캔 크기', '도형·점 수는 그대로, 출력 크기만 바뀝니다(장비 크기 노브와 같음). 어디부터 모서리가 둥글어지거나 모양이 찌그러지나요? 깜빡임은 달라지나요?',
+  lab(['10%', '25%', '50%', '75%', '100%']), (t, L) => withP(BASE_SHAPE(1), [.1, .25, .5, .75, 1][L]));
+E('D02', '크기만 (점 간격 고정)', '스캔 크기 + 점 수', '크게 할수록 같은 간격을 지키려고 점이 늘어납니다(소프트웨어가 다시 계산하는 경우). 어디부터 깜빡이나요? D01과 비교하면?',
+  lab(['10%', '25%', '50%', '75%', '100%']), (t, L) => BASE_SHAPE([.1, .25, .5, .75, 1][L]));
+E('D03', '경로 길이만 (같은 원을 여러 바퀴)', '경로 길이', '보이는 모양은 같은 원인데, 한 프레임에 몇 바퀴 도는지만 다릅니다(= 선 총길이). 어디부터 깜빡이나요? 밝기는?',
+  lab(['1바퀴', '2바퀴', '4바퀴', '8바퀴', '16바퀴']), (t, L) => [P_(repeatLoop(circlePts(0, 0, .7, 64), [1, 2, 4, 8, 16][L]), C.green)]);
+E('D04', '곡률만 (같은 둘레)', '곡률·꺾임', '둘레 길이는 같고 꺾임 정도만 다릅니다(원 → 둥근 사각 → 사각 → 삼각 → 뾰족한 별). 어디부터 모양이 찌그러지나요?',
+  lab(['원', '둥근 사각', '사각', '삼각', '별 10개']), (t, L) => { const P = 4.4; const s = [circlePts(0, 0, 1, 96), roundSq(1, .35), SQ(1), circlePts(0, 0, 1, 3, Math.PI / 2), starPts(10, 1, .45)][L]; return [P_(perimNorm(s, P), C.yellow, true)]; });
+E('D05', '모서리 개수 (같은 길이, 직각)', '모서리 개수', '선 길이와 폭은 같고 직각 모서리 수만 늘어납니다. 어디부터 모서리가 뭉개지거나 깜빡이나요?',
+  lab(['4개', '8개', '16개', '32개', '64개']), (t, L) => { const N = [1, 2, 4, 8, 16][L], W = 1.6, Lt = 4.4, h = (Lt - W) / (2 * N), p = W / N; const o = [[-W / 2, 0]]; for (let i = 0; i < N; i++) { const x = -W / 2 + i * p; o.push([x, h / 2], [x + p / 2, h / 2], [x + p / 2, -h / 2], [x + p, -h / 2]); } o.push([W / 2, 0]); return [P_(o.map(([x, y]) => [x, clamp(y, -.95, .95)]), C.cyan)]; });
+E('D06', '모서리 각도 (꺾임 6개)', '꺾임 각도', '지그재그 꺾임 수는 같고 각도만 날카로워집니다(150° → 30°). 어디부터 끝이 뭉개지거나 넘쳐 나가나요?',
+  lab(['150°', '120°', '90°', '60°', '30°']), (t, L) => { const th = [150, 120, 90, 60, 30][L] * Math.PI / 180, p = 1.6 / 6, a = Math.min(1.6, p / Math.tan(th / 2)); const o = []; for (let i = 0; i <= 6; i++) o.push([-.8 + i * p, (i % 2 ? a / 2 : -a / 2)]); return [P_(o, C.pink)]; });
+E('D07', '끊어진 횟수 (블랭킹 수)', '블랭킹 횟수', '켜진 선 총길이는 같고, 몇 조각으로 끊겼는지만 다릅니다. 어디부터 깜빡이거나 조각 끝에 점·꼬리가 생기나요?',
+  lab(['1조각', '4조각', '12조각', '32조각', '64조각']), (t, L) => { const n = [1, 4, 12, 32, 64][L], ring = circlePts(0, 0, .7, 128), o = []; for (let i = 0; i < n; i++) { const a = i / n, seg = cutPoly(ring, true, a, a + .7 / n); if (seg.length > 1) o.push(P_(seg, C.green)); } return o; });
+E('D08', '점프 거리 (블랭킹 거리)', '블랭킹 거리', '작은 원 두 개 사이 거리만 다릅니다(빛 끄고 이동하는 거리). 사이에 잔선(꼬리)이 보이거나 깜빡임이 생기나요?',
+  lab(['10%', '25%', '50%', '75%', '95%']), (t, L) => { const d = [.2, .5, 1, 1.5, 1.9][L] / 2; return [P_(circlePts(-d, 0, .07, 24), C.green, true), P_(circlePts(d, 0, .07, 24), C.green, true)]; });
+E('D09', '점 간격 (선 위 점 밀도)', '점 간격', '같은 도형에서 선 위 점 간격만 다릅니다(넓을수록 점 수 ↓). 어디부터 점선·각짐·어두움이 보이나요? 깜빡임은 어디서 사라지나요?',
+  lab(['0.5%', '1%', '2%', '4%', '8%']), (t, L) => withP(BASE_SHAPE(1), 1, { litStep: [.01, .02, .04, .08, .16][L] }));
+E('D10', '모서리 체류 점', '체류 점', '사각형 모서리에서 머무는 점 수만 다릅니다. 어디서 모서리가 가장 날카롭나요? 모서리에 밝은 점이 생기나요?',
+  lab(['0점', '2점', '4점', '8점', '16점']), (t, L) => withP([P_(SQ(.6), C.green, true)], 1, { cornerDwell: [0, 2, 4, 8, 16][L] }));
+E('D11', '빔(점) 개수', '빔 개수', '떨어진 점(빔) 개수만 다릅니다. 어디부터 점이 흐려지거나 깜빡이나요?',
+  lab(['1개', '4개', '16개', '32개', '64개']), (t, L) => { const n = [1, 4, 16, 32, 64][L]; if (n === 1) return [P_([[0, 0]], C.green)]; const g = Math.ceil(Math.sqrt(n)), o = []; for (let i = 0; i < n; i++) o.push(P_([[-.7 + 1.4 * ((i % g) + .5) / g, .7 - 1.4 * (Math.floor(i / g) + .5) / g]], C.green)); return o; });
+E('D12', '색 전환 횟수', '색 전환', '같은 원에서 빨강↔파랑 바뀌는 횟수만 다릅니다. 색 경계가 밀리거나 번지거나 섞이나요?',
+  lab(['0회', '2회', '8회', '32회', '96회']), (t, L) => { const n = [1, 2, 8, 32, 96][L], ring = circlePts(0, 0, .7, 192), o = []; for (let i = 0; i < n; i++) o.push(P_(cutPoly(ring, true, i / n, (i + 1) / n), i % 2 ? C.blue : C.red)); return o; });
+E('D13', '정지 vs 움직임', '움직임 속도', '같은 도형이 가만히 / 천천히 / 빠르게 움직입니다. 움직이면 깜빡임·끊김·잔상이 달라지나요?',
+  lab(['정지', '느린 회전', '빠른 회전', '빠른 이동', '빠른 크기 변화']), (t, L) => { const sh = BASE_SHAPE(.75); if (L === 0) return sh; const f = L === 1 ? p => rotPts(p, t * 1.2) : L === 2 ? p => rotPts(p, t * 9) : L === 3 ? p => p.map(([x, y]) => [x + Math.sin(t * 6) * .4, y]) : p => scalePts(p, .6 + .4 * Math.sin(t * 8)); return sh.map(q => ({ ...q, pts: f(q.pts) })); }, false);
+(() => { const S3 = [.25, .5, 1], SN = ['25%', '50%', '100%']; const shapes = [() => [P_(SQ(.8), C.green, true)], () => { const o = []; for (let i = 0; i < 9; i++) o.push(P_(circlePts(-.6 + .6 * (i % 3), .6 - .6 * Math.floor(i / 3), .22, 32), C.cyan, true)); return o; }, () => { const o = []; for (let i = 0; i < 400; i++) { const u = i / 400 * TAU; o.push([.85 * Math.sin(5 * u), .85 * Math.sin(4 * u)]); } return [P_(o, C.pink, true)]; }];
+  const SHN = ['사각(짧은 길)', '원 9개(끊김 많음)', '긴 곡선']; const lv = []; S3.forEach((s, i) => SHN.forEach((n, j) => lv.push(`${SN[i]} · ${n}`)));
+  E('D14', '행렬: 크기 × 모양', '크기 × 모양', '크기(25·50·100%)와 모양(짧은 사각 / 끊김 많은 원 9개 / 긴 곡선)을 교차했습니다. 결과를 바꾸는 건 크기인가요, 모양인가요?', lab(lv), (t, L) => withP(shapes[L % 3](), S3[Math.floor(L / 3)]));
+  const K3 = [1, 3, 6], CV = [() => circlePts(0, 0, .7, 64), () => SQ(.62), () => starPts(8, .75, .3)], CN = ['원(완만)', '사각(직각)', '별(급함)']; const lv2 = []; K3.forEach(k => CN.forEach(n => lv2.push(`${k}바퀴 · ${n}`)));
+  E('D15', '행렬: 경로 길이 × 곡률', '길이 × 곡률', '같은 도형을 1·3·6바퀴(길이)와 원·사각·별(곡률)로 교차했습니다. 깜빡임은 길이 쪽인가요, 곡률 쪽인가요? 찌그러짐은?', lab(lv2), (t, L) => [P_(repeatLoop(CV[L % 3](), K3[Math.floor(L / 3)]), [C.green, C.cyan, C.yellow][L % 3])]);
+})();
+// 현장 진행 순서 (핵심 먼저). 시간 = 변형당 30초(보고 답하기) + 실험당 30초(설명·전환)
+const EXP_ORDER = ['D01', 'D03', 'D04', 'D14', 'D02', 'D05', 'D06', 'D07', 'D08', 'D09', 'D10', 'D11', 'D12', 'D13', 'D15'];
+const EXP_CORE = ['D01', 'D03', 'D04', 'D14'];
+const expMin = p => .5 + p.lv.length * .5;
+
 const PAT_BY = Object.fromEntries(PAT.map(p => [p.id, p]));
 
 // ───────── 재생 목록
 const PLAYLISTS = {
   none: null,
   test: (() => { const o = []; PAT.filter(p => p.cat === 'test').forEach(p => { for (let l = 0; l < 5; l++) o.push({ id: p.id, L: l, dur: 2.5 }); }); return o; })(),
+  diag: (() => { const o = []; EXP_ORDER.forEach(id => { const p = PAT.find(q => q.id === id); p.lv.forEach((_, l) => o.push({ id, L: l, dur: 6 })); }); return o; })(),
   show: [ ['S01',2,1],['S12',2,2],['S03',0,1],['S01',3,1],['S02',2,1],['S03',3,1.5],['S05',2,1],['S06',2,1.5],['S07',2,1.5],['S08',1,.25],['S08',2,.25],['S09',2,1],['S04',3,2],['S12',3,1],['S01',4,1.2] ].map(([id, L, bars]) => ({ id, L, dur: bars*BARL })),
 };
-const PL_NAME = { none: '없음 (수동)', test: '테스트 자동 진행 (패턴×5단계, 2.5초씩)', show: '여신상 쇼 데모 (v14 흐름, 마디 동기)' };
+const PL_NAME = { none: '없음 (수동)', test: '테스트 자동 진행 (패턴×5단계, 2.5초씩)', diag: '진단 실험 미리보기 (변형마다 6초)', show: '여신상 쇼 데모 (v14 흐름, 마디 동기)' };
 
 // ───────── 설정 (리모트와 공유)
 const DEF = { pat: 0, level: 2, playing: true, speed: 1, bright: 1, color: 'orig', kpps: 30, fps: 30, mode: 'scan', budget: 'free', galvo: true, galvoK: 30,
@@ -397,15 +502,16 @@ function optimize(paths, o) {
   return { pts: out, st };
 }
 function buildFrame(t, patIdx = ST.pat, L = ST.level) {
-  const pat = PAT[patIdx]; const paths = colorize(pat.gen(Math.max(0, t), L), t);
+  const pat = PAT[patIdx]; L = clamp(L, 0, pat.lv.length - 1); const raw0 = pat.gen(Math.max(0, t), L); const post = raw0.post || 1, ovr = raw0.opt || {}; const paths = colorize(raw0, t);
   const B = Math.floor(ST.kpps * 1000 / ST.fps);
-  let o = { litStep: ST.litStep, blankStep: ST.blankStep, cornerDwell: ST.cornerDwell, endDwell: ST.endDwell, dotDwell: ST.dotDwell };
+  let o = Object.assign({ litStep: ST.litStep, blankStep: ST.blankStep, cornerDwell: ST.cornerDwell, endDwell: ST.endDwell, dotDwell: ST.dotDwell }, ovr);
   let r = optimize(paths, o); const raw = r.st.points; let fit = 1;
   if (ST.budget === 'fit' && raw > B) {
     for (let it = 0; it < 6 && r.st.points > B; it++) { const f = r.st.points / B * 1.04; fit *= f;
       o = { litStep: o.litStep * f, blankStep: o.blankStep * f, cornerDwell: Math.max(0, Math.floor(o.cornerDwell / f)), endDwell: Math.max(1, Math.floor(o.endDwell / f)), dotDwell: Math.max(2, Math.floor(o.dotDwell / f)) }; r = optimize(paths, o); }
   }
-  r.paths = paths; r.raw = raw; r.B = B; r.fit = fit; r.opt = o; r.pat = pat; r.L = L; return r;
+  if (post !== 1) { r.pts.forEach(q => { q.x *= post; q.y *= post; }); r.st.litLen *= post; r.st.blankLen *= post; r.st.maxJump *= post; paths.forEach(q => q.pts = q.pts.map(([u, v]) => [u * post, v * post])); }
+  r.paths = paths; r.raw = raw; r.B = B; r.fit = fit; r.opt = o; r.pat = pat; r.L = L; r.post = post; return r;
 }
 
 // ───────── 캔버스
@@ -477,17 +583,20 @@ const $ = id => document.getElementById(id);
 function verdict(f) { return f >= 30 ? ['ok', '안정 (깜빡임 없음)'] : f >= 20 ? ['mid', '약간 깜빡임 (경계)'] : f >= 12 ? ['bad', '깜빡임 뚜렷'] : ['bad', '심한 깜빡임 · 못 씀']; }
 function metrics(fr) {
   const st = fr.st, pps = ST.kpps * 1000, fpsEst = st.points ? pps / st.points : 999;
-  return { name: `${fr.pat.id} ${fr.pat.name}`, lvName: fr.pat.lv[fr.L], level: fr.L + 1, desc: fr.pat.desc, paths: st.paths, verts: st.verts, beams: st.beams, colors: st.colors,
+  const P = fr.pts; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, step = 0, cc = 0; for (let i = 0; i < P.length; i++) { const q = P[i]; if (q.on) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); } if (i) { step += Math.hypot(q.x - P[i-1].x, q.y - P[i-1].y); if (q.on && P[i-1].on && (q.r !== P[i-1].r || q.g !== P[i-1].g || q.b !== P[i-1].b)) cc++; } }
+  const sizePct = x1 > x0 || y1 > y0 ? Math.max(x1 - x0, y1 - y0, 0) / 2 * ST.outScale * 100 : 0, avgStep = P.length > 1 ? step / (P.length - 1) / 2 * ST.outScale * 100 : 0;
+  return { sizePct, avgStep, colorChanges: cc, cat: fr.pat.cat, q: fr.pat.q || '', v: fr.pat.v || '', name: `${fr.pat.id} ${fr.pat.name}`, lvName: fr.pat.lv[fr.L], level: fr.L + 1, desc: fr.pat.desc, paths: st.paths, verts: st.verts, beams: st.beams, colors: st.colors,
     litLen: st.litLen / 2, blankLen: st.blankLen / 2, points: st.points, lit: st.lit, dwell: st.dwell, blank: st.blank, raw: fr.raw, B: fr.B, use: st.points / fr.B, fpsEst, fit: fr.fit, corners: st.corners,
     spacing: fr.opt.litStep / 2 * 100, maxJump: st.maxJump / 2 * 100, verdict: verdict(fpsEst), fpsMeas: ST.mode === 'scan' ? SC.fpsMeas : null };
 }
 let M = null;
 function updHUD() {
   if (!lastFrame) return; M = metrics(lastFrame);
-  $('pn').textContent = `${M.name} · ${M.level}단계 (${M.lvName})`; $('ds').textContent = M.desc;
+  $('pn').textContent = M.cat === 'exp' ? `${M.name} · ${M.lvName}` : `${M.name} · ${M.level}단계 (${M.lvName})`; $('ds').textContent = M.desc;
   const v = M.verdict; const f1 = n => n.toFixed(1), f0 = n => Math.round(n).toLocaleString();
   const rows = [
     ['경로(도형) / 원본 꼭짓점', `${M.paths} / ${f0(M.verts)}`], ['점등 구간(빔) 수', M.beams], ['색 수', M.colors], ['꺾이는 모서리', M.corners],
+    ['스캔 크기 (출력 폭)', `${Math.round(M.sizePct)}% (출력 크기 ${Math.round(ST.outScale * 100)}% 포함)`], ['점당 평균 이동', `${M.avgStep.toFixed(2)}% 폭 (클수록 왜곡↑)`],
     ['그리는 선 총길이', `필드폭 × ${f1(M.litLen)}`], ['블랭킹 이동 총길이', `필드폭 × ${f1(M.blankLen)}`], ['최대 블랭크 점프', `${f1(M.maxJump)}%`],
     ['생성 점 수 (프레임당)', `<b>${f0(M.points)}</b>`], ['└ 선 / 체류 / 블랭크', `${f0(M.lit)} / ${f0(M.dwell)} / ${f0(M.blank)}`],
     [`점 예산 (${ST.kpps}kpps ÷ ${ST.fps}fps)`, `${f0(M.B)} · ${Math.round(M.use * 100)}%`],
@@ -499,6 +608,7 @@ function updHUD() {
   rows.push(['보기', ST.mode === 'scan' ? `스캔 시뮬 (${ST.galvo ? `갈바노 ${ST.galvoK}k 근사` : '관성 없음'})` : '이상적 벡터'], ['예산 모드', ST.budget === 'fit' ? '맞춤 (점 줄이기)' : '제한 없음 (프레임레이트 떨어짐)']);
   $('mt').innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
   const it = curItem(); $('bar').textContent = (it ? `${PL_NAME[ST.playlist]} · ${plIdx % PLAYLISTS[ST.playlist].length + 1}/${PLAYLISTS[ST.playlist].length} · ` : '') + `${ST.playing ? '▶' : '❚❚'} ${M.name} ${M.level}단계 · ${f0(M.points)}점 · ${M.fpsEst > 500 ? '500+' : f1(M.fpsEst)}Hz · 속도 ×${ST.speed} · 밝기 ${Math.round(ST.bright*100)}%`;
+  const pp = PAT[ST.pat]; if (pp.cat === 'exp' && ST.hud) { $('qbox').style.display = 'block'; $('qbox').innerHTML = `<small>진단 실험 ${EXP_ORDER.indexOf(pp.id) + 1}/${EXP_ORDER.length} · ${pp.id} ${pp.name} · 바꾸는 변수: ${pp.v}</small><b>${pp.lv[ST.level]}  (${ST.level + 1}/${pp.lv.length})</b>${pp.q}<br><small>${Math.round(M.points)}점 · 예상 ${M.fpsEst > 500 ? '500+' : M.fpsEst.toFixed(0)}Hz · 스캔 크기 ${Math.round(M.sizePct)}% · 점당 이동 ${M.avgStep.toFixed(2)}%</small>`; } else $('qbox').style.display = 'none';
   $('hud').classList.toggle('hidden', !ST.hud); $('bar').classList.toggle('hidden', !ST.hud);
 }
 
@@ -540,12 +650,52 @@ function exportFrame() { exportFrames([{ t: localT(), pi: ST.pat, L: ST.level }]
 function exportSeq() { const n = Math.round(ST.expSec * ST.fps); const l = []; for (let i = 0; i < n; i++) l.push({ t: i / ST.fps * ST.speed, pi: ST.pat, L: ST.level }); exportFrames(l, `${PAT[ST.pat].id}_L${ST.level + 1}_${ST.expSec}s`); }
 function exportPlaylist() { const pl = PLAYLISTS.show; const l = []; pl.forEach(it => { const pi = PAT.findIndex(p => p.id === it.id); const n = Math.round(it.dur * ST.fps); for (let i = 0; i < n; i++) l.push({ t: i / ST.fps, pi, L: it.L }); }); exportFrames(l, 'liberty_show_demo'); }
 
+// ───────── 진단 실험: 진행표 · ILDA 묶음(ZIP)
+function expSheetText() {
+  const tot = EXP_ORDER.reduce((a, id) => a + expMin(PAT_BY[id]), 0), core = EXP_CORE.reduce((a, id) => a + expMin(PAT_BY[id]), 0);
+  const L = ['뉴욕편 레이저 진단 실험 진행표', '', `전체 ${EXP_ORDER.length}개 실험 · 약 ${Math.round(tot)}분 / 핵심 ${EXP_CORE.length}개(${EXP_CORE.join(', ')})만 하면 약 ${Math.round(core)}분`, '',
+    '목표: "넓게 쏴도 잘 나올 때"와 "좁은데도 잘 안 나올 때"의 원인이 크기인지, 경로 길이·곡률·모서리·블랭킹·점 수인지 가려내기.',
+    '방법: 실험마다 변수 하나만 바뀝니다. 변형 A→B→C…를 차례로 틀고 리모트의 실험 답(깜빡임·모양 왜곡·밝기·잔선)을 눌러 저장하세요.',
+    '주의: 실험 내내 장비의 크기·속도(kpps) 설정은 그대로 두세요 (D01은 파일 안에서 크기가 바뀝니다). 시작 전에 장비 kpps를 리모트/재생 화면에 맞춰 두세요.', ''];
+  EXP_ORDER.forEach((id, i) => { const p = PAT_BY[id]; L.push(`${String(i + 1).padStart(2, '0')}. ${p.id} ${p.name}  [변수: ${p.v}]  약 ${expMin(p)}분${EXP_CORE.includes(id) ? '  ★핵심' : ''}`, `    질문: ${p.q}`, `    변형: ${p.lv.join(' / ')}`, `    ILDA: ${String(i + 1).padStart(2, '0')}_${p.id}_A.ild ~ _${LET[p.lv.length - 1]}.ild${p.still ? '' : ' (4초 움직임)'}`, ''); });
+  return L.join('\r\n');
+}
+function expSheet() {
+  const e = $('bench'); const tot = EXP_ORDER.reduce((a, id) => a + expMin(PAT_BY[id]), 0);
+  e.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:14px">진단 실험 진행표 · 약 ${Math.round(tot)}분 (★핵심 4개만 약 ${Math.round(EXP_CORE.reduce((a, id) => a + expMin(PAT_BY[id]), 0))}분)</b><span><button id="bzip">실험 ILDA 묶음(ZIP)</button> <button id="bclose">닫기 (Esc)</button></span></div>
+  <p style="color:#8a93a3">실험마다 변수 하나만 바뀝니다. 장비 크기·kpps는 고정하고 A→B→C… 순서로 틀며 리모트의 '실험 답'을 누르세요. 줄을 누르면 그 실험으로 이동합니다.</p>
+  <table>${EXP_ORDER.map((id, i) => { const p = PAT_BY[id]; return `<tr data-id="${id}" style="cursor:pointer"><td>${i + 1}. <b>${p.id} ${p.name}</b>${EXP_CORE.includes(id) ? ' ★' : ''}<br><span style="color:#8a93a3">${p.q}</span><br><span style="color:#6c7586">${p.lv.join(' / ')}</span></td><td style="white-space:nowrap">${p.v}<br>약 ${expMin(p)}분</td></tr>`; }).join('')}</table>`;
+  e.style.display = 'block'; $('bclose').onclick = () => e.style.display = 'none'; $('bzip').onclick = expZip;
+  e.querySelectorAll('tr[data-id]').forEach(tr => tr.onclick = () => { action('gotoExp', tr.dataset.id); e.style.display = 'none'; });
+}
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = u8 => { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function makeZip(files) {
+  const te = new TextEncoder(), parts = [], cen = []; let off = 0;
+  for (const f of files) { const nm = te.encode(f.name), d = f.data, crc = crc32(d);
+    const lh = new DataView(new ArrayBuffer(30)); lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(12, 0x21, true); lh.setUint32(14, crc, true); lh.setUint32(18, d.length, true); lh.setUint32(22, d.length, true); lh.setUint16(26, nm.length, true);
+    parts.push(new Uint8Array(lh.buffer), nm, d);
+    const ch = new DataView(new ArrayBuffer(46)); ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(14, 0x21, true); ch.setUint32(16, crc, true); ch.setUint32(20, d.length, true); ch.setUint32(24, d.length, true); ch.setUint16(28, nm.length, true); ch.setUint32(42, off, true);
+    cen.push(new Uint8Array(ch.buffer), nm); off += 30 + nm.length + d.length; }
+  const cs = cen.reduce((a, b) => a + b.length, 0); const e = new DataView(new ArrayBuffer(22)); e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cs, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, new Uint8Array(e.buffer)], { type: 'application/zip' });
+}
+function expZip() {
+  const keep = ST.budget; ST.budget = 'free'; const files = []; const te = new TextEncoder();
+  EXP_ORDER.forEach((id, i) => { const pi = PAT.findIndex(q => q.id === id), p = PAT[pi];
+    p.lv.forEach((_, L) => { const n = p.still ? 1 : Math.round(4 * ST.fps); const ch = []; for (let f = 0; f < n; f++) { const fr = buildFrame(p.still ? 1 : f / ST.fps, pi, L); ch.push(ildaFrameBytes(fr.pts, f, n, `${id}${LET[L]}`)); } ch.push(ildaEnd(n));
+      const len = ch.reduce((a, b) => a + b.length, 0), u = new Uint8Array(len); let k = 0; ch.forEach(c => { u.set(c, k); k += c.length; }); files.push({ name: `${String(i + 1).padStart(2, '0')}_${id}_${LET[L]}.ild`, data: u }); }); });
+  ST.budget = keep;
+  files.unshift({ name: 'README_order.txt', data: te.encode('﻿' + expSheetText() + `\r\n\r\n만든 설정: 점 간격 ${(ST.litStep / 2 * 100).toFixed(1)}% · 모서리 체류 ${ST.cornerDwell} · 출력 크기 ${Math.round(ST.outScale * 100)}% · 기준 ${ST.kpps}kpps / ${ST.fps}fps (레이저 소프트웨어 재생 속도를 이 값에 맞추세요)\r\n`) });
+  dlFile(makeZip(files), `!NY_laser_diag_set_${ST.kpps}k_${stamp()}.zip`); toast(`실험 ILDA ${files.length - 1}개 + 진행표를 ZIP으로 저장 (다운로드 폴더)`);
+}
+
 // ───────── 전체 패턴 수치표 (벤치마크)
 let BENCH_CSV = '';
 function bench() {
   const pps = ST.kpps * 1000; const lines = [['패턴', '단계', '경로', '빔', '색', '점 수', '예산%', '예상Hz', '판정']]; const rows = [];
   const keep = ST.budget; ST.budget = 'free';
-  PAT.forEach((p, pi) => { for (let L = 0; L < 5; L++) { const fr = buildFrame(1.3, pi, L); const st = fr.st; const f = pps / Math.max(1, st.points); const v = verdict(f); lines.push([`${p.id} ${p.name}`, `${L+1} ${p.lv[L]}`, st.paths, st.beams, st.colors, st.points, Math.round(st.points / fr.B * 100), f.toFixed(1), v[1]]); rows.push({ p, L, st, f, v, B: fr.B }); } });
+  PAT.forEach((p, pi) => { for (let L = 0; L < p.lv.length; L++) { const fr = buildFrame(p.still === false ? 1.3 : 1.3, pi, L); const st = fr.st; const f = pps / Math.max(1, st.points); const v = verdict(f); lines.push([`${p.id} ${p.name}`, `${L+1} ${p.lv[L]}`, st.paths, st.beams, st.colors, st.points, Math.round(st.points / fr.B * 100), f.toFixed(1), v[1]]); rows.push({ p, L, st, f, v, B: fr.B }); } });
   ST.budget = keep;
   BENCH_CSV = lines.map(r => r.join(',')).join('\n');
   const e = $('bench'); e.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:14px">전체 패턴 수치표 · ${ST.kpps}kpps / 목표 ${ST.fps}fps (예산 ${Math.floor(pps / ST.fps)}점) · 점 간격 ${(ST.litStep/2*100).toFixed(1)}%</b><span><button id="bcsv">CSV 복사</button> <button id="bclose">닫기 (Esc)</button></span></div>
@@ -557,8 +707,8 @@ function bench() {
 // ───────── 명령 처리 (키보드·버튼·리모트 공통)
 function setKey(k, v) {
   if (!(k in DEF)) return; ST[k] = v;
-  if (k === 'pat') { ST.pat = clamp(v | 0, 0, PAT.length - 1); tAnim = 0; ST.playlist = 'none'; SC.pts = null; }
-  if (k === 'level') { ST.level = clamp(v | 0, 0, 4); if (ST.playlist !== 'none') ST.playlist = 'none'; tAnim = 0; SC.pts = null; }
+  if (k === 'pat') { ST.pat = clamp(v | 0, 0, PAT.length - 1); ST.level = Math.min(ST.level, PAT[ST.pat].lv.length - 1); tAnim = 0; ST.playlist = 'none'; SC.pts = null; }
+  if (k === 'level') { ST.level = clamp(v | 0, 0, PAT[ST.pat].lv.length - 1); if (ST.playlist !== 'none') ST.playlist = 'none'; tAnim = 0; SC.pts = null; }
   if (k === 'playlist') { plIdx = 0; plStart = 0; tAnim = 0; SC.pts = null; if (PLAYLISTS[v]) applyPlaylistItem(); }
   if (['kpps', 'fps', 'budget', 'litStep', 'blankStep', 'cornerDwell', 'endDwell', 'dotDwell', 'color', 'bright'].includes(k)) SC.pts = null;
   saveST(); updHUD(); pushState(true);
@@ -568,7 +718,11 @@ function action(a, arg) {
     case 'next': setKey('pat', (ST.pat + 1) % PAT.length); break;
     case 'prev': setKey('pat', (ST.pat - 1 + PAT.length) % PAT.length); break;
     case 'toggle': setKey('playing', !ST.playing); break;
-    case 'levelUp': setKey('level', Math.min(4, ST.level + 1)); break;
+    case 'levelUp': setKey('level', Math.min(PAT[ST.pat].lv.length - 1, ST.level + 1)); break;
+    case 'nextStep': { const lv = PAT[ST.pat].lv.length; if (ST.level < lv - 1) setKey('level', ST.level + 1); else { const p = PAT[ST.pat]; let nid = null; if (p.cat === 'exp') { const i = EXP_ORDER.indexOf(p.id); nid = EXP_ORDER[(i + 1) % EXP_ORDER.length]; } const ni = nid ? PAT.findIndex(q => q.id === nid) : (ST.pat + 1) % PAT.length; setKey('pat', ni); setKey('level', 0); } break; }
+    case 'expSheet': expSheet(); break;
+    case 'expZip': expZip(); break;
+    case 'gotoExp': { const i = PAT.findIndex(q => q.id === arg); if (i >= 0) { setKey('pat', i); setKey('level', 0); } break; }
     case 'levelDown': setKey('level', Math.max(0, ST.level - 1)); break;
     case 'restart': tAnim = 0; plIdx = 0; plStart = 0; SC.pts = null; break;
     case 'mode': setKey('mode', ST.mode === 'scan' ? 'ideal' : 'scan'); break;
@@ -610,7 +764,7 @@ addEventListener('storage', e => { if (e.key === CH + ':toPlayer' && e.newValue)
 addEventListener('message', e => { if (e.data && e.data.ch === CH) onMsg(e.data.m); });
 function stateMsg() {
   return { to: 'remote', type: 'state', id: Math.random().toString(36).slice(2), ts: Date.now(), S: ST, M, pl: { name: PL_NAME[ST.playlist], idx: PLAYLISTS[ST.playlist] ? plIdx % PLAYLISTS[ST.playlist].length : -1, n: PLAYLISTS[ST.playlist] ? PLAYLISTS[ST.playlist].length : 0 },
-    pats: PAT.map(p => ({ id: p.id, name: p.name, cat: p.cat, lv: p.lv })), pls: PL_NAME, defs: DEF, room: ROOM, fbN: FB_N, fbAck: FB_ACK.slice(0, 60) };
+    pats: PAT.map(p => ({ id: p.id, name: p.name, cat: p.cat, lv: p.lv, q: p.q, v: p.v })), expOrder: EXP_ORDER, expCore: EXP_CORE, expMin: Object.fromEntries(EXP.map(p => [p.id, expMin(p)])), pls: PL_NAME, defs: DEF, room: ROOM, fbN: FB_N, fbAck: FB_ACK.slice(0, 60) };
 }
 let lastPush = 0;
 function pushState(force) {
