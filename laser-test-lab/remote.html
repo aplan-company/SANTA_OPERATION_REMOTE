@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>!NY 레이저 테스트 리모트</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:#07090d;color:#d6dbe4;font-family:'Malgun Gothic','Apple SD Gothic Neo',system-ui,sans-serif;font-size:14px}
+body{padding:10px;max-width:560px;margin:0 auto}
+h1{font-size:15px;margin:2px 0 8px;color:#fff}
+.card{background:#0e131b;border:1px solid #1e2734;border-radius:10px;padding:10px;margin-bottom:10px}
+.card h2{font-size:12px;color:#7d8696;margin:0 0 8px;font-weight:600}
+#st{font-size:12px;color:#8a93a3}
+#now{font-size:16px;color:#ffd27a;font-weight:600}
+.mrow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px}
+.m{background:#0a0e14;border-radius:8px;padding:6px 8px}.m small{display:block;color:#6c7586;font-size:11px}.m b{font-size:16px;color:#fff;font-variant-numeric:tabular-nums}
+.badge{display:inline-block;padding:2px 8px;border-radius:9px;font-weight:600;font-size:12px;margin-top:6px}
+.ok{background:#12391f;color:#5dff9a}.mid{background:#3a330f;color:#ffd84a}.bad{background:#3d1414;color:#ff6b6b}
+button{background:#18202c;color:#d6dbe4;border:1px solid #2b3545;border-radius:8px;padding:10px 8px;font-size:14px;cursor:pointer;font-family:inherit;touch-action:manipulation}
+button:active{background:#2a3850}
+button.on{background:#2b4a2f;border-color:#4b8a52;color:#fff}
+.row{display:flex;gap:6px;flex-wrap:wrap}.row>button{flex:1}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.grid button{text-align:left;font-size:12.5px;padding:8px}
+.grid button small{color:#6c7586;display:block;font-size:10.5px}
+label{display:flex;align-items:center;gap:8px;margin:7px 0;font-size:13px}
+label span{width:118px;flex:none;color:#aab2c0}label output{width:62px;text-align:right;font-variant-numeric:tabular-nums;color:#fff}
+input[type=range]{flex:1;accent-color:#ffc04a;height:28px}
+select{flex:1;background:#18202c;color:#d6dbe4;border:1px solid #2b3545;border-radius:6px;padding:7px;font-size:13px;font-family:inherit}
+.sw{display:flex;gap:4px;flex-wrap:wrap}.sw button{flex:1;min-width:44px;padding:8px 4px;font-size:12px}
+.lv button{font-size:15px;font-weight:600}
+details summary{cursor:pointer;color:#aab2c0;font-size:13px}
+.hint{font-size:11.5px;color:#6c7586;line-height:1.5}
+#wait{color:#ffb35a}
+textarea{width:100%;min-height:70px;background:#0a0e14;color:#e6e9ef;border:1px solid #2b3545;border-radius:8px;padding:8px;font-size:14px;font-family:inherit;margin-top:6px}
+input[type=text]{background:#0a0e14;color:#7dffae;border:1px solid #2b3545;border-radius:8px;padding:9px;font-size:18px;letter-spacing:3px;width:9.5em;font-family:inherit;text-transform:uppercase}
+.primary{background:#2a4d8a;border-color:#3e6bc0;color:#fff;font-weight:600}
+.vd button.on[data-v=ok]{background:#1d5a2e}.vd button.on[data-v=adjust]{background:#5a4b12}.vd button.on[data-v=no]{background:#5f1d1d}
+.ph{display:block;margin:8px 0;padding:10px;border:1px dashed #344055;border-radius:8px;text-align:center;color:#aab2c0;cursor:pointer}.ph input{display:none}
+#fbThumbs img,.fi img{height:56px;border-radius:5px;margin:2px}
+.fi{border-top:1px solid #1d2430;padding:8px 0;font-size:12.5px}.fi b{color:#fff}.fi .meta{color:#6c7586;font-size:11px}
+.sync{font-size:11px;margin-left:6px}.sync.y{color:#5dff9a}.sync.n{color:#ffb35a}
+.fi button{padding:4px 8px;font-size:11px;margin-right:4px}
+</style></head>
+<body>
+<h1>뉴욕편 레이저 테스트 · 리모트</h1>
+<div class="card">
+  <h2>연결</h2>
+  <div class="row" style="align-items:center"><span style="color:#aab2c0;font-size:13px">방 코드</span><input type="text" id="roomIn" maxlength="12" autocomplete="off"><button id="roomGo" style="flex:none">연결</button></div>
+  <div class="hint">재생 화면 왼쪽의 방 코드(또는 QR)를 넣으면 인터넷으로 어디서든 연결됩니다. 같은 PC·같은 브라우저면 코드 없이도 바로 됩니다.</div>
+</div>
+<div class="card">
+  <div id="st">연결 확인 중…</div>
+  <div id="now">-</div>
+  <div id="sub" class="hint"></div>
+  <div class="mrow">
+    <div class="m"><small>프레임당 점</small><b id="mPts">-</b></div>
+    <div class="m"><small>예산 사용</small><b id="mUse">-</b></div>
+    <div class="m"><small>예상 Hz</small><b id="mHz">-</b></div>
+    <div class="m"><small>빔 / 경로</small><b id="mBeam">-</b></div>
+    <div class="m"><small>선 길이(폭×)</small><b id="mLen">-</b></div>
+    <div class="m"><small>색 수</small><b id="mCol">-</b></div>
+  </div>
+  <div id="verd"></div>
+</div>
+
+<div class="card">
+  <div class="row"><button data-a="prev">◀ 이전</button><button data-a="toggle" id="bPlay">▶ / ❚❚</button><button data-a="next">다음 ▶</button></div>
+  <h2 style="margin-top:10px">복잡도 단계</h2>
+  <div class="row lv" id="lv"></div>
+  <div class="hint" id="lvName"></div>
+</div>
+
+<div class="card" id="fbCard">
+  <h2>피드백 — 이 시퀀스가 실제 장비에서 어떻게 나왔나</h2>
+  <div id="fbCtx" class="hint">재생 화면에 연결되면 지금 패턴·단계·설정이 자동으로 붙습니다.</div>
+  <div class="row vd" id="fbV" style="margin-top:8px"><button data-v="ok">👍 사용 가능</button><button data-v="adjust">△ 조정하면 가능</button><button data-v="no">✕ 못 씀</button></div>
+  <div class="hint" style="margin-top:8px">어떻게 나왔나 (여러 개)</div>
+  <div class="sw" id="fbTags"></div>
+  <div class="hint" style="margin-top:8px">점수</div>
+  <div class="row" id="fbScore"></div>
+  <textarea id="fbMemo" placeholder="예: 16점부터 깜빡임 보임 / 모서리 둥글게 뭉개짐 / 파랑이 어두움 / 실제 벽에서 폭 4m 정도"></textarea>
+  <label class="ph">📷 사진 첨부 (여러 장, 자동 축소) <input type="file" id="fbPh" accept="image/*" multiple></label>
+  <div id="fbThumbs"></div>
+  <div class="row"><button id="fbSave" class="primary">기록 저장</button></div>
+  <div id="fbMsg" class="hint" style="margin-top:6px"></div>
+  <h2 style="margin-top:14px">기록 목록 (<span id="fbCount">0</span>개 · 이 기기)</h2>
+  <div class="row"><button data-x="json">JSON 저장</button><button data-x="csv">CSV 저장</button><button data-x="md">Claude용 요약</button></div>
+  <div class="hint" style="margin-top:4px">기록은 이 기기에 저장되고 재생 PC로도 자동 전송됩니다(✓ PC 저장됨). 재생 화면의 'JSON 저장'으로 모든 기기 기록을 한 번에 받을 수 있어요. Claude에게는 'Claude용 요약'(.md)이나 JSON을 주면 됩니다.</div>
+  <div id="fbList"></div>
+</div>
+
+<div class="card">
+  <h2>패턴</h2>
+  <div class="hint" style="margin-bottom:6px">단계별 테스트 (단순 → 복잡)</div>
+  <div class="grid" id="gT"></div>
+  <div class="hint" style="margin:10px 0 6px">쇼 시퀀스 예시 (여신상 v14 등)</div>
+  <div class="grid" id="gS"></div>
+  <h2 style="margin-top:12px">자동 재생 목록</h2>
+  <div class="row" id="pls"></div>
+</div>
+
+<div class="card">
+  <h2>출력</h2>
+  <label><span>속도</span><input type="range" id="speed" min="0.1" max="3" step="0.05"><output id="o_speed"></output></label>
+  <label><span>밝기</span><input type="range" id="bright" min="0" max="1" step="0.01"><output id="o_bright"></output></label>
+  <div class="hint" style="margin-top:4px">색</div>
+  <div class="sw" id="colors"></div>
+</div>
+
+<div class="card">
+  <h2>점 예산 (장비 성능)</h2>
+  <label><span>스캔 속도 kpps</span><input type="range" id="kpps" min="5" max="100" step="1"><output id="o_kpps"></output></label>
+  <div class="sw" id="kq"></div>
+  <label><span>목표 프레임레이트</span><input type="range" id="fps" min="10" max="60" step="1"><output id="o_fps"></output></label>
+  <div class="row" style="margin-top:6px"><button id="bBud">예산 모드</button><button id="bMode">보기</button><button id="bPts">점 표시</button></div>
+  <div class="hint" style="margin-top:6px">예산 = kpps×1000 ÷ 목표 fps. '제한 없음'은 점이 넘치면 프레임레이트가 떨어져 깜빡이고, '맞춤'은 점 간격을 늘려 예산에 맞춤(선이 어두워지고 곡선이 각짐).</div>
+</div>
+
+<div class="card">
+  <details><summary>고급: 점 생성 규칙 · 갈바노</summary>
+  <label><span>선 점 간격</span><input type="range" id="litStep" min="0.005" max="0.12" step="0.001"><output id="o_litStep"></output></label>
+  <label><span>블랭킹 점 간격</span><input type="range" id="blankStep" min="0.02" max="0.4" step="0.005"><output id="o_blankStep"></output></label>
+  <label><span>모서리 체류 점</span><input type="range" id="cornerDwell" min="0" max="12" step="1"><output id="o_cornerDwell"></output></label>
+  <label><span>시작/끝 체류 점</span><input type="range" id="endDwell" min="0" max="12" step="1"><output id="o_endDwell"></output></label>
+  <label><span>점(빔) 체류 점</span><input type="range" id="dotDwell" min="1" max="60" step="1"><output id="o_dotDwell"></output></label>
+  <label><span>색 변조 지연(점)</span><input type="range" id="colorShift" min="-8" max="8" step="1"><output id="o_colorShift"></output></label>
+  <label><span>갈바노 속도 k</span><input type="range" id="galvoK" min="8" max="60" step="1"><output id="o_galvoK"></output></label>
+  <label><span>출력 크기</span><input type="range" id="outScale" min="0.1" max="1" step="0.01"><output id="o_outScale"></output></label>
+  <div class="row"><button id="bGalvo">갈바노 관성</button><button data-a="resetSettings">설정 초기화</button></div>
+  </details>
+</div>
+
+<div class="card">
+  <h2>ILDA 내보내기 · 수치표 (재생 창에서 저장됨)</h2>
+  <label><span>시퀀스 길이(초)</span><input type="range" id="expSec" min="1" max="30" step="1"><output id="o_expSec"></output></label>
+  <div class="row"><button data-a="exportFrame">현재 프레임</button><button data-a="exportSeq">이 패턴 N초</button></div>
+  <div class="row" style="margin-top:6px"><button data-a="exportPlaylist">쇼 데모 전체</button><button data-a="bench">전체 수치표</button></div>
+  <div class="row" style="margin-top:6px"><button data-a="hud">재생 화면 정보 숨김/표시</button><button data-a="restart">처음부터</button></div>
+  <div class="hint" style="margin-top:6px">.ild 파일은 재생 PC의 다운로드 폴더에 저장됩니다 (ILDA 포맷 5, 2D 트루컬러). 폰에서 눌러도 저장은 재생 PC에서 됩니다.</div>
+</div>
+<div class="hint" id="how"></div>
+
+<script>
+'use strict';
+// ═════ 공통 (재생·리모트 둘 다 들어감) — build.py가 /*SHARED*/ 자리에 넣음 ═════
+const PAGES_BASE = 'https://aplan-company.github.io/SANTA_OPERATION_REMOTE/laser-test-lab/';
+const ROOM_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const newRoom = () => { const r = crypto.getRandomValues(new Uint8Array(6)); return [...r].map(b => ROOM_ABC[b % ROOM_ABC.length]).join(''); };
+const cleanRoom = s => (s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+
+// ───────── 인터넷 릴레이: 공개 MQTT 브로커(WebSocket) + 방 코드로 AES-GCM 암호화 (브로커는 내용을 못 읽음)
+const Relay = (() => {
+  const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+  const te = new TextEncoder(), td = new TextDecoder();
+  let ws = null, key = null, base = '', sub = '', onMsg = null, status = '꺼짐', bi = 0, ping = null, retry = null, alive = false, room = '', gen = 0;
+  const cat = (...ps) => { let n = 0; ps.forEach(p => n += p.length); const o = new Uint8Array(n); let k = 0; ps.forEach(p => { o.set(p, k); k += p.length; }); return o; };
+  const varint = n => { const o = []; do { let b = n % 128; n = Math.floor(n / 128); if (n > 0) b |= 128; o.push(b); } while (n > 0); return o; };
+  const strB = s => { const b = te.encode(s); return cat([b.length >> 8, b.length & 255], b); };
+  const packet = (h, body) => cat([h], varint(body.length), body);
+  async function derive(code) {
+    const h = new Uint8Array(await crypto.subtle.digest('SHA-256', te.encode('ny-laser-test|' + code)));
+    base = 'nylt/' + [...h].slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join('');
+    const km = await crypto.subtle.importKey('raw', te.encode(code), 'PBKDF2', false, ['deriveKey']);
+    key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: te.encode('ny-laser-test-salt-v1'), iterations: 20000, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  async function seal(o) { const iv = crypto.getRandomValues(new Uint8Array(12)); return cat(iv, new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, te.encode(JSON.stringify(o))))); }
+  async function unseal(u8) { return JSON.parse(td.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u8.slice(0, 12) }, key, u8.slice(12)))); }
+  function connect(g) {
+    if (g !== gen || !room) return; clearTimeout(retry); clearInterval(ping);
+    const url = BROKERS[bi % BROKERS.length]; status = '연결 중 (' + url.split('/')[2].split(':')[0] + ')'; alive = false;
+    let s; try { s = new WebSocket(url, ['mqtt']); } catch (e) { bi++; retry = setTimeout(() => connect(g), 1500); return; }
+    ws = s; s.binaryType = 'arraybuffer'; let buf = new Uint8Array(0), ok = false;
+    s.onopen = () => { const cid = 'nylt' + Math.random().toString(36).slice(2, 12); s.send(packet(0x10, cat(strB('MQTT'), [4, 2, 0, 60], strB(cid)))); };
+    s.onmessage = e => {
+      buf = cat(buf, new Uint8Array(e.data));
+      while (buf.length >= 2) {
+        let mul = 1, len = 0, i = 1, b; do { if (i >= buf.length) return; b = buf[i++]; len += (b & 127) * mul; mul *= 128; } while (b & 128);
+        if (buf.length < i + len) return; const h = buf[0], body = buf.slice(i, i + len); buf = buf.slice(i + len); const type = h >> 4;
+        if (type === 2) { if (body[1] === 0) { ok = alive = true; status = '연결됨'; s.send(packet(0x82, cat([0, 1], strB(sub), [0]))); ping = setInterval(() => { try { s.send(new Uint8Array([0xC0, 0])); } catch (er) {} }, 25000); } }
+        else if (type === 3) { const qos = (h >> 1) & 3, tl = body[0] << 8 | body[1]; const off = 2 + tl + (qos ? 2 : 0); unseal(body.slice(off)).then(m => onMsg && onMsg(m)).catch(() => {}); }
+      }
+    };
+    const down = () => { if (ws !== s) return; alive = false; clearInterval(ping); status = '끊김 · 다시 연결 중'; if (!ok) bi++; retry = setTimeout(() => connect(g), ok ? 1000 : 1500); };
+    s.onclose = down; s.onerror = () => { try { s.close(); } catch (e) {} };
+  }
+  return {
+    async start(code, mySub, fn) { code = cleanRoom(code); if (!code || !window.crypto || !crypto.subtle) { status = crypto && crypto.subtle ? '방 코드 없음' : '이 브라우저에서 암호화 불가'; return; }
+      gen++; const g = gen; try { ws && ws.close(); } catch (e) {} room = code; onMsg = fn; await derive(code); sub = base + '/' + mySub; connect(g); },
+    stop() { gen++; room = ''; try { ws && ws.close(); } catch (e) {} status = '꺼짐'; alive = false; },
+    async send(to, o) { if (!alive || !ws) return false; try { ws.send(packet(0x30, cat(strB(base + '/' + to), await seal(o)))); return true; } catch (e) { return false; } },
+    get status() { return status; }, get alive() { return alive; }, get room() { return room; },
+  };
+})();
+
+// ───────── 피드백 저장소 (IndexedDB)
+const FDB = (() => {
+  let db = null;
+  const open = () => db ? Promise.resolve(db) : new Promise((res, rej) => { const r = indexedDB.open('ny-laser-feedback', 1); r.onupgradeneeded = () => r.result.createObjectStore('fb', { keyPath: 'id' }); r.onsuccess = () => { db = r.result; res(db); }; r.onerror = () => rej(r.error); });
+  const tx = (mode, fn) => open().then(d => new Promise((res, rej) => { const t = d.transaction('fb', mode); const st = t.objectStore('fb'); const q = fn(st); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }));
+  return { put: o => tx('readwrite', s => s.put(o)), del: id => tx('readwrite', s => s.delete(id)), all: () => tx('readonly', s => s.getAll()).then(a => (a || []).sort((x, y) => y.ts.localeCompare(x.ts))) };
+})();
+
+// ───────── 피드백 내보내기
+const FB_TAGS = ['잘 나옴', '깜빡임', '어두움', '찌그러짐', '모서리 뭉개짐', '곡선 각짐', '색 밀림·번짐', '선 끊김·점선', '너무 복잡', '움직임 끊김', '크기·위치 틀어짐', '기타'];
+const FB_VERD = { ok: '사용 가능', adjust: '조정하면 가능', no: '못 씀' };
+function fbCSV(recs) {
+  const q = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+  const head = ['시각', '패턴', '패턴이름', '단계', '단계이름', '판정', '점수', '태그', '메모', '사진수', 'kpps', '목표fps', '예산모드', '보기', '점간격%', '프레임점수', '예산%', '예상Hz', '빔수', '경로수', '색수', '선길이(폭×)', '기기'];
+  const rows = recs.map(r => [r.ts, r.pattern.id, r.pattern.name, r.pattern.level, r.pattern.levelName, FB_VERD[r.verdict] || '', r.score || '', (r.tags || []).join('/'), r.memo, (r.photos || []).length,
+    r.settings.kpps, r.settings.fps, r.settings.budget, r.settings.mode, (r.settings.litStep / 2 * 100).toFixed(1), r.metrics.points, r.metrics.usePct, r.metrics.hzEst, r.metrics.beams, r.metrics.paths, r.metrics.colors, r.metrics.litLen, r.device || '']);
+  return '﻿' + [head, ...rows].map(r => r.map(q).join(',')).join('\r\n');
+}
+function fbMD(recs) {
+  const L = []; const now = new Date().toISOString();
+  L.push('# 뉴욕편 레이저 장비 테스트 피드백', '', `내보낸 시각: ${now} · 기록 ${recs.length}개`, '',
+    '> Claude용 메모: 각 기록은 재생 HTML(!NY_레이저_테스트_재생)의 패턴·단계를 실제 장비로 출력해 본 결과다. 점 수·예상 Hz·태그를 보고 레이저 디자인(점 예산, 동시 빔 수, 곡선 정밀도, 색, 속도, 깜빡임 주기)의 실제 한계를 정할 것.', '');
+  const ok = recs.filter(r => r.verdict === 'ok'), bad = recs.filter(r => r.verdict === 'no'), flick = recs.filter(r => (r.tags || []).includes('깜빡임'));
+  const mx = a => a.length ? Math.max(...a) : null, mn = a => a.length ? Math.min(...a) : null;
+  L.push('## 한계 요약 (자동 계산)', '',
+    `- '사용 가능' 판정 중 가장 많은 프레임 점 수: ${mx(ok.map(r => r.metrics.points)) ?? '-'}점 (예상 ${mn(ok.map(r => +r.metrics.hzEst)) ?? '-'}Hz까지 OK)`,
+    `- '깜빡임' 태그가 붙은 가장 적은 점 수: ${mn(flick.map(r => r.metrics.points)) ?? '-'}점 (예상 ${mx(flick.map(r => +r.metrics.hzEst)) ?? '-'}Hz부터 깜빡임)`,
+    `- '사용 가능' 중 최대 빔(점등 구간) 수: ${mx(ok.map(r => r.metrics.beams)) ?? '-'} · 최대 색 수: ${mx(ok.map(r => r.metrics.colors)) ?? '-'}`,
+    `- '못 씀' 판정 ${bad.length}개 · 사용된 장비 설정(kpps): ${[...new Set(recs.map(r => r.settings.kpps))].join(', ') || '-'}`, '');
+  const byPat = {}; recs.forEach(r => (byPat[r.pattern.id] = byPat[r.pattern.id] || []).push(r));
+  L.push('## 패턴별', '');
+  Object.keys(byPat).sort().forEach(id => { const a = byPat[id].slice().sort((x, y) => x.pattern.level - y.pattern.level); const okL = a.filter(r => r.verdict === 'ok').map(r => r.pattern.level);
+    L.push(`### ${id} ${a[0].pattern.name}`, '', `사용 가능 최고 단계: ${okL.length ? Math.max(...okL) : '-'}`, '', '| 단계 | 판정 | 점수 | 태그 | 점 수 | 예상Hz | 빔 | kpps/fps | 메모 |', '|---|---|---|---|---|---|---|---|---|');
+    a.forEach(r => L.push(`| ${r.pattern.level} ${r.pattern.levelName} | ${FB_VERD[r.verdict] || ''} | ${r.score || ''} | ${(r.tags || []).join(', ')} | ${r.metrics.points} | ${r.metrics.hzEst} | ${r.metrics.beams} | ${r.settings.kpps}k/${r.settings.fps} | ${(r.memo || '').replace(/\|/g, '/').replace(/\n/g, ' ')} |`)); L.push(''); });
+  return L.join('\n');
+}
+function dlFile(content, name, type) { const b = content instanceof Blob ? content : new Blob([content], { type: type || 'application/octet-stream' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
+const stamp = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`; };
+function fbExport(recs, kind) {
+  if (kind === 'json') dlFile(JSON.stringify({ format: 'ny-laser-feedback-v1', exported: new Date().toISOString(), records: recs }, null, 1), `!NY_laser_feedback_${stamp()}.json`, 'application/json');
+  else if (kind === 'csv') dlFile(fbCSV(recs), `!NY_laser_feedback_${stamp()}.csv`, 'text/csv;charset=utf-8');
+  else dlFile(fbMD(recs), `!NY_laser_feedback_${stamp()}.md`, 'text/markdown;charset=utf-8');
+}
+
+const CH = 'ny-laser-test-v1';
+const $ = id => document.getElementById(id);
+let S = null, M = null, PATS = [], lastState = 0, built = false;
+const HTTP = location.protocol.startsWith('http');
+let SERVER = null;            // bat 로컬 서버로 열렸을 때만
+let FB_ACK = new Set();
+let bc = null; try { bc = new BroadcastChannel(CH); } catch (e) {}
+const seen = new Set();
+const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
+const opener_ = window.opener;
+
+function send(m) {
+  m.to = 'player'; m.id = uid();
+  if (SERVER) fetch(SERVER + '/cmd', { method: 'POST', body: JSON.stringify(m) }).catch(() => {});
+  Relay.send('p', m);
+  try { bc && bc.postMessage(m); } catch (e) {}
+  try { localStorage.setItem(CH + ':toPlayer', JSON.stringify(m)); } catch (e) {}
+  try { opener_ && opener_.postMessage({ ch: CH, m }, '*'); } catch (e) {}
+}
+const set = (k, v) => { if (S) S[k] = v; send({ type: 'set', k, v }); refresh(); };
+const act = a => send({ type: 'action', a });
+
+function onState(m) {
+  if (!m || m.type !== 'state' || seen.has(m.id)) return; seen.add(m.id); if (seen.size > 300) seen.clear();
+  lastState = Date.now(); S = m.S; M = m.M; window._pl = m.pl; if (m.pls) window._pls = m.pls;
+  if (m.pats && (!built || PATS.length !== m.pats.length)) { PATS = m.pats; build(); }
+  if (m.fbAck) { const n = FB_ACK.size; m.fbAck.forEach(id => FB_ACK.add(id)); if (FB_ACK.size !== n) renderFb(); }
+  if (m.room && !$('roomIn').value) $('roomIn').value = m.room;
+  if (built) refresh();
+}
+if (bc) bc.onmessage = e => { if (e.data && e.data.to === 'remote') onState(e.data); };
+addEventListener('storage', e => { if (e.key === CH + ':toRemote' && e.newValue) { try { onState(JSON.parse(e.newValue)); } catch (er) {} } });
+
+const COLORS = [['orig','원래'],['white','흰'],['red','빨'],['green','초'],['blue','파'],['gold','금'],['cyan','청'],['pink','분홍'],['hue','무지개']];
+const KQ = [12, 20, 30, 40, 60];
+const SL = ['speed','bright','kpps','fps','litStep','blankStep','cornerDwell','endDwell','dotDwell','colorShift','galvoK','outScale','expSec'];
+const fmt = { speed: v => '×' + (+v).toFixed(2), bright: v => Math.round(v*100) + '%', kpps: v => v + 'k', fps: v => v + 'fps', litStep: v => (v/2*100).toFixed(1) + '%', blankStep: v => (v/2*100).toFixed(1) + '%', outScale: v => Math.round(v*100) + '%', expSec: v => v + '초', galvoK: v => v + 'k' };
+
+function build() {
+  built = true;
+  const mk = (p, i) => { const b = document.createElement('button'); b.innerHTML = `${p.id} ${p.name}<small>${p.lv.join(' · ')}</small>`; b.onclick = () => set('pat', i); b.dataset.pi = i; return b; };
+  $('gT').innerHTML = ''; $('gS').innerHTML = '';
+  PATS.forEach((p, i) => (p.cat === 'test' ? $('gT') : $('gS')).appendChild(mk(p, i)));
+  $('lv').innerHTML = ''; for (let l = 0; l < 5; l++) { const b = document.createElement('button'); b.textContent = l + 1; b.onclick = () => set('level', l); b.dataset.l = l; $('lv').appendChild(b); }
+  $('pls').innerHTML = ''; Object.entries(window._pls || {}).forEach(([k, n]) => { const b = document.createElement('button'); b.textContent = n; b.style.fontSize = '12px'; b.dataset.pl = k; b.onclick = () => set('playlist', k); $('pls').appendChild(b); });
+  $('colors').innerHTML = ''; COLORS.forEach(([k, n]) => { const b = document.createElement('button'); b.textContent = n; b.dataset.c = k; b.onclick = () => set('color', k); $('colors').appendChild(b); });
+  $('kq').innerHTML = ''; KQ.forEach(k => { const b = document.createElement('button'); b.textContent = k + 'k'; b.dataset.k = k; b.onclick = () => set('kpps', k); $('kq').appendChild(b); });
+  SL.forEach(k => { const e = $(k); e.oninput = () => { $('o_' + k).textContent = (fmt[k] || (v => v))(e.value); set(k, +e.value); }; });
+}
+function refresh() {
+  if (!S) return;
+  const p = PATS[S.pat];
+  $('now').textContent = p ? `${p.id} ${p.name} · ${S.level + 1}단계 (${p.lv[S.level]})` : '-';
+  $('sub').textContent = (M && M.desc ? M.desc : '') + (window._pl && window._pl.n ? ` · 재생 목록 ${window._pl.idx + 1}/${window._pl.n}` : '');
+  if (M) { const f0 = n => Math.round(n).toLocaleString();
+    $('mPts').textContent = f0(M.points); $('mUse').textContent = Math.round(M.use * 100) + '%'; $('mHz').textContent = M.fpsEst > 500 ? '500+' : M.fpsEst.toFixed(1);
+    $('mBeam').textContent = `${M.beams} / ${M.paths}`; $('mLen').textContent = M.litLen.toFixed(1); $('mCol').textContent = M.colors;
+    $('verd').innerHTML = `<span class="badge ${M.verdict[0]}">${M.verdict[1]}</span>` + (S.budget === 'fit' && M.fit > 1 ? ` <span class="hint">예산 맞춤: 원래 ${f0(M.raw)}점 → 간격 ×${M.fit.toFixed(2)}</span>` : ''); }
+  $('bPlay').textContent = S.playing ? '❚❚ 정지' : '▶ 재생'; $('bPlay').classList.toggle('on', S.playing);
+  document.querySelectorAll('#gT button,#gS button').forEach(b => b.classList.toggle('on', +b.dataset.pi === S.pat));
+  document.querySelectorAll('#lv button').forEach(b => b.classList.toggle('on', +b.dataset.l === S.level));
+  $('lvName').textContent = p ? p.lv.map((n, i) => `${i + 1}=${n}`).join('  ') : '';
+  document.querySelectorAll('#pls button').forEach(b => b.classList.toggle('on', b.dataset.pl === S.playlist));
+  document.querySelectorAll('#colors button').forEach(b => b.classList.toggle('on', b.dataset.c === S.color));
+  document.querySelectorAll('#kq button').forEach(b => b.classList.toggle('on', +b.dataset.k === S.kpps));
+  $('bBud').textContent = S.budget === 'fit' ? '예산: 맞춤(점 줄이기)' : '예산: 제한 없음'; $('bBud').classList.toggle('on', S.budget === 'fit');
+  $('bMode').textContent = S.mode === 'scan' ? '보기: 스캔 시뮬' : '보기: 이상적 벡터';
+  $('bPts').classList.toggle('on', S.showPts); $('bGalvo').classList.toggle('on', S.galvo); $('bGalvo').textContent = S.galvo ? '갈바노 관성 켬' : '갈바노 관성 끔';
+  SL.forEach(k => { const e = $(k); if (document.activeElement !== e && S[k] != null) { e.value = S[k]; $('o_' + k).textContent = (fmt[k] || (v => v))(S[k]); } });
+}
+document.querySelectorAll('button[data-a]').forEach(b => b.onclick = () => act(b.dataset.a));
+$('bBud').onclick = () => set('budget', S && S.budget === 'fit' ? 'free' : 'fit');
+$('bMode').onclick = () => set('mode', S && S.mode === 'scan' ? 'ideal' : 'scan');
+$('bPts').onclick = () => set('showPts', !(S && S.showPts));
+$('bGalvo').onclick = () => set('galvo', !(S && S.galvo));
+
+setInterval(() => {
+  const age = Date.now() - lastState;
+  const via = [SERVER ? '로컬 서버' : '', Relay.room ? `인터넷(방 ${Relay.room}: ${Relay.status})` : '', '같은 PC'].filter(Boolean).join(' · ');
+  $('st').innerHTML = (!lastState ? `<span id="wait">재생 HTML 연결 대기 중…</span>` : age < 3000 ? `● 재생 화면 연결됨` : `<span id="wait">재생 HTML 응답 없음 (${Math.round(age / 1000)}초)</span>`) + `<br><span class="hint">경로: ${via}</span>`;
+  if (!lastState || age > 3000) send({ type: 'hello' });
+}, 1000);
+$('how').innerHTML = '연결 방법: ① 같은 PC·같은 브라우저 = 자동 ② 다른 기기(폰 등) = 재생 화면의 QR을 찍거나 방 코드 입력 (인터넷 필요, 내용은 방 코드로 암호화) ③ 인터넷이 안 되는 현장 = 재생 PC에서 !NY_레이저_테스트_폰연결.bat 실행 후 창에 나온 주소를 폰에서 열기 (같은 와이파이).';
+if (!HTTP) { try { const v = localStorage.getItem(CH + ':toRemote'); if (v) onState(JSON.parse(v)); } catch (e) {} send({ type: 'hello' }); }
+if (HTTP) (async () => { try { const r = await fetch(location.origin + '/ping', { cache: 'no-store' }); if (r.ok && (await r.text()).trim() === 'ok') { SERVER = location.origin;
+  (async function poll() { try { const r = await fetch(SERVER + '/state', { cache: 'no-store' }); const j = await r.json(); if (j && j.type === 'state') onState(j); } catch (e) {} setTimeout(poll, 250); })(); } } catch (e) {} })();
+// 방 코드 → 인터넷 릴레이
+const onRelay = m => { if (m && m.to === 'remote') onState(m); };
+function joinRoom(code) { code = cleanRoom(code); if (!code) return; $('roomIn').value = code; try { localStorage.setItem('ny-laser-remote-room', code); } catch (e) {} Relay.start(code, 'r', onRelay).then(() => setTimeout(() => send({ type: 'hello' }), 1500)); }
+$('roomGo').onclick = () => joinRoom($('roomIn').value);
+$('roomIn').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom($('roomIn').value); });
+{ const q = cleanRoom(new URLSearchParams(location.search).get('room')); let ls = ''; try { ls = localStorage.getItem('ny-laser-remote-room') || ''; } catch (e) {} if (q || ls) joinRoom(q || ls); }
+
+// ───────── 피드백
+const FB = { v: '', tags: new Set(), score: 0, photos: [] };
+FB_TAGS.forEach(t => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { FB.tags.has(t) ? FB.tags.delete(t) : FB.tags.add(t); b.classList.toggle('on', FB.tags.has(t)); }; $('fbTags').appendChild(b); });
+for (let i = 1; i <= 5; i++) { const b = document.createElement('button'); b.textContent = '★' + i; b.dataset.s = i; b.onclick = () => { FB.score = FB.score === i ? 0 : i; document.querySelectorAll('#fbScore button').forEach(x => x.classList.toggle('on', +x.dataset.s <= FB.score)); }; $('fbScore').appendChild(b); }
+document.querySelectorAll('#fbV button').forEach(b => b.onclick = () => { FB.v = FB.v === b.dataset.v ? '' : b.dataset.v; document.querySelectorAll('#fbV button').forEach(x => x.classList.toggle('on', x.dataset.v === FB.v)); });
+async function shrink(file) { const bm = await createImageBitmap(file); const k = Math.min(1, 1000 / Math.max(bm.width, bm.height)); const c = document.createElement('canvas'); c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k); c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .7); }
+$('fbPh').onchange = async e => { for (const f of [...e.target.files].slice(0, 4)) { try { FB.photos.push(await shrink(f)); } catch (er) {} } FB.photos = FB.photos.slice(0, 4); e.target.value = ''; drawThumbs(); };
+function drawThumbs() { $('fbThumbs').innerHTML = FB.photos.map((u, i) => `<img src="${u}" data-i="${i}" title="눌러서 빼기">`).join(''); $('fbThumbs').querySelectorAll('img').forEach(im => im.onclick = () => { FB.photos.splice(+im.dataset.i, 1); drawThumbs(); }); }
+function ctxSnap() {
+  if (!S || !M || !PATS[S.pat]) return null; const p = PATS[S.pat];
+  const pick = ['kpps', 'fps', 'budget', 'mode', 'litStep', 'blankStep', 'cornerDwell', 'endDwell', 'dotDwell', 'colorShift', 'galvo', 'galvoK', 'outScale', 'speed', 'bright', 'color'];
+  return { pattern: { id: p.id, name: p.name, cat: p.cat, level: S.level + 1, levelName: p.lv[S.level] }, playlist: S.playlist, settings: Object.fromEntries(pick.map(k => [k, S[k]])),
+    metrics: { points: M.points, budget: M.B, usePct: Math.round(M.use * 100), hzEst: +(M.fpsEst > 500 ? 500 : M.fpsEst).toFixed(1), beams: M.beams, paths: M.paths, colors: M.colors, corners: M.corners, litLen: +M.litLen.toFixed(2), blankLen: +M.blankLen.toFixed(2), simVerdict: M.verdict[1], fitScale: +(M.fit || 1).toFixed(2) } };
+}
+setInterval(() => { const c = ctxSnap(); if (c) $('fbCtx').innerHTML = `지금: <b>${c.pattern.id} ${c.pattern.name} · ${c.pattern.level}단계 (${c.pattern.levelName})</b><br>${c.metrics.points.toLocaleString()}점 · 예산 ${c.metrics.usePct}% · 예상 ${c.metrics.hzEst}Hz · 빔 ${c.metrics.beams} · ${c.settings.kpps}kpps/${c.settings.fps}fps · ${c.settings.budget === 'fit' ? '예산 맞춤' : '제한 없음'}`; }, 500);
+$('fbSave').onclick = async () => {
+  const c = ctxSnap(); if (!c) { $('fbMsg').textContent = '재생 화면과 연결된 뒤에 저장할 수 있어요.'; return; }
+  if (!FB.v && !FB.tags.size && !$('fbMemo').value.trim()) { $('fbMsg').textContent = '판정·태그·메모 중 하나는 넣어 주세요.'; return; }
+  const rec = Object.assign({ id: uid(), ts: new Date().toISOString(), device: /Mobi|Android|iPhone/.test(navigator.userAgent) ? '폰' : 'PC', verdict: FB.v, score: FB.score, tags: [...FB.tags], memo: $('fbMemo').value.trim(), photos: FB.photos.slice() }, c);
+  await FDB.put(rec); send({ type: 'feedback', rec });
+  FB.v = ''; FB.tags.clear(); FB.score = 0; FB.photos = []; $('fbMemo').value = ''; drawThumbs(); document.querySelectorAll('#fbV button,#fbTags button,#fbScore button').forEach(b => b.classList.remove('on'));
+  $('fbMsg').textContent = `저장됨: ${rec.pattern.id} ${rec.pattern.level}단계 · ${FB_VERD[rec.verdict] || '판정 없음'}`; renderFb();
+};
+async function renderFb() {
+  const recs = await FDB.all().catch(() => []); $('fbCount').textContent = recs.length;
+  $('fbList').innerHTML = recs.slice(0, 80).map(r => `<div class="fi" data-id="${r.id}"><b>${r.pattern.id} ${r.pattern.name} · ${r.pattern.level}단계</b> ${FB_VERD[r.verdict] ? '· ' + FB_VERD[r.verdict] : ''} ${r.score ? '★' + r.score : ''}
+    <span class="sync ${FB_ACK.has(r.id) ? 'y' : 'n'}">${FB_ACK.has(r.id) ? '✓ PC 저장됨' : '이 기기에만'}</span><br>${(r.tags || []).join(', ')}${r.memo ? '<br>' + r.memo.replace(/</g, '&lt;') : ''}
+    <div class="meta">${r.ts.replace('T', ' ').slice(0, 16)} · ${r.metrics.points}점 · ${r.metrics.hzEst}Hz · ${r.settings.kpps}k/${r.settings.fps}fps</div>${(r.photos || []).map(u => `<img src="${u}">`).join('')}
+    <div>${FB_ACK.has(r.id) ? '' : '<button data-re="1">PC로 다시 보내기</button>'}<button data-del="1">삭제</button></div></div>`).join('');
+  $('fbList').querySelectorAll('.fi').forEach(el => { const id = el.dataset.id; const r = recs.find(x => x.id === id);
+    const re = el.querySelector('[data-re]'); if (re) re.onclick = () => { send({ type: 'feedback', rec: r }); re.textContent = '보냄…'; };
+    const d = el.querySelector('[data-del]'); d.onclick = async () => { if (d.dataset.arm) { await FDB.del(id); send({ type: 'fbDel', fid: id }); renderFb(); } else { d.dataset.arm = 1; d.textContent = '한 번 더 누르면 삭제'; } }; });
+}
+document.querySelectorAll('button[data-x]').forEach(b => b.onclick = async () => { const r = await FDB.all(); if (!r.length) { $('fbMsg').textContent = '기록이 아직 없어요.'; return; } fbExport(r, b.dataset.x); });
+renderFb();
+</script>
+</body></html>
