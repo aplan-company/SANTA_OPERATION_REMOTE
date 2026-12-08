@@ -172,7 +172,7 @@ input[type=text]{background:#0a0e14;color:#7dffae;border:1px solid #2b3545;borde
 <script>
 'use strict';
 // ═════ 공통 (재생·리모트 둘 다 들어감) — build.py가 /*SHARED*/ 자리에 넣음 ═════
-const BUILD = '20261208024004';
+const BUILD = '20261208024713';
 // 앱 안 브라우저(카톡 등)가 옛 버전을 캐시로 보여 주면, 최신 파일을 직접 받아 버전이 다르면 새 주소로 다시 엶
 if (/^https?:/.test(location.protocol) && !/^(localhost|127\.|\d+\.\d+\.\d+\.\d+)/.test(location.hostname)) {
   fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { const m = t.match(/const BUILD = '(\d+)'/); if (m && m[1] !== BUILD && new URLSearchParams(location.search).get('v') !== m[1]) { const u = new URL(location.href); u.searchParams.set('v', m[1]); location.replace(u.toString()); } }).catch(() => {});
@@ -344,8 +344,10 @@ function send(m) {
 const set = (k, v) => { if (S) { S[k] = v; S._ts = Date.now(); try { localStorage.setItem('ny-laser-remote-lastS', JSON.stringify(S)); } catch (e) {} SAVED_AT = S._ts; } send({ type: 'set', k, v }); refresh(); };
 const act = (a, arg) => send({ type: 'action', a, arg });
 
+const PIDS = {}; let LOCK = '';
 function onState(m) {
   if (!m || m.type !== 'state' || seen.has(m.id)) return; seen.add(m.id); if (seen.size > 300) seen.clear();
+  if (m.pid) { const now = Date.now(); PIDS[m.pid] = now; if (!LOCK || now - (PIDS[LOCK] || 0) > 3000) LOCK = m.pid; if (m.pid !== LOCK) return; }
   lastState = Date.now(); S = m.S; M = m.M;
   const mine = LOCAL_S();
   if (!SYNCED) { SYNCED = true; if (mine && mine._ts && (!m.S._ts || mine._ts > m.S._ts + 1500)) { act('applySettings', mine); $('saveInfo').textContent = '이 리모트에 저장된 최근 설정을 재생 화면에 적용했어요.'; MSG_UNTIL = Date.now() + 5000; } }
@@ -408,9 +410,9 @@ $('bPts').onclick = () => set('showPts', !(S && S.showPts));
 $('bGalvo').onclick = () => set('galvo', !(S && S.galvo));
 
 setInterval(() => {
-  const age = Date.now() - lastState;
+  const age = Date.now() - lastState, nP = Object.values(PIDS).filter(t => Date.now() - t < 5000).length;
   const via = [SERVER ? '로컬 서버' : '', Relay.room ? `인터넷 (${Relay.status})` : '', '같은 PC'].filter(Boolean).join(' · ');
-  $('st').innerHTML = (!lastState ? `<span id="wait">재생 화면 기다리는 중… PC에서 재생 링크가 열려 있는지 확인하세요</span>` : age < 3000 ? `● 재생 화면 연결됨` : `<span id="wait">재생 HTML 응답 없음 (${Math.round(age / 1000)}초)</span>`) + `<br><span class="hint">경로: ${via}</span>`;
+  $('st').innerHTML = (!lastState ? `<span id="wait">재생 화면 기다리는 중… PC에서 재생 링크가 열려 있는지 확인하세요</span>` : age < 3000 ? `● 재생 화면 연결됨` + (nP > 1 ? `<br><span id="wait">⚠ 재생 화면 ${nP}개가 켜져 있어요. 하나만 따라갑니다. 안 쓰는 재생 창(다른 PC·탭)을 닫아 주세요.</span>` : '') : `<span id="wait">재생 HTML 응답 없음 (${Math.round(age / 1000)}초)</span>`) + `<br><span class="hint">경로: ${via}</span>`;
   if (!lastState || age > 3000) send({ type: 'hello' });
 }, 1000);
 $('how').innerHTML = '연결 방법: ① 같은 PC·같은 브라우저 = 자동 ② 다른 기기(폰 등) = 리모트 링크만 열면 자동 (인터넷 필요) ③ 인터넷이 안 되는 현장 = 재생 PC에서 !NY_레이저_테스트_폰연결.bat 실행 후 창에 나온 주소를 폰에서 열기 (같은 와이파이).';

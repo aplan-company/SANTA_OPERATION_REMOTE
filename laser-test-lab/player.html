@@ -64,7 +64,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 <script>
 'use strict';
 // ═════ 공통 (재생·리모트 둘 다 들어감) — build.py가 /*SHARED*/ 자리에 넣음 ═════
-const BUILD = '20261208024004';
+const BUILD = '20261208024713';
 // 앱 안 브라우저(카톡 등)가 옛 버전을 캐시로 보여 주면, 최신 파일을 직접 받아 버전이 다르면 새 주소로 다시 엶
 if (/^https?:/.test(location.protocol) && !/^(localhost|127\.|\d+\.\d+\.\d+\.\d+)/.test(location.hostname)) {
   fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { const m = t.match(/const BUILD = '(\d+)'/); if (m && m[1] !== BUILD && new URLSearchParams(location.search).get('v') !== m[1]) { const u = new URL(location.href); u.searchParams.set('v', m[1]); location.replace(u.toString()); } }).catch(() => {});
@@ -782,8 +782,9 @@ function onMsg(m) {
 if (bc) bc.onmessage = e => onMsg(e.data);
 addEventListener('storage', e => { if (e.key === CH + ':toPlayer' && e.newValue) { try { onMsg(JSON.parse(e.newValue)); } catch (er) {} } });
 addEventListener('message', e => { if (e.data && e.data.ch === CH) onMsg(e.data.m); });
+const PID = Math.random().toString(36).slice(2, 10);
 function stateMsg() {
-  return { to: 'remote', type: 'state', id: Math.random().toString(36).slice(2), ts: Date.now(), S: ST, M, pl: { name: PL_NAME[ST.playlist], idx: PLAYLISTS[ST.playlist] ? plIdx % PLAYLISTS[ST.playlist].length : -1, n: PLAYLISTS[ST.playlist] ? PLAYLISTS[ST.playlist].length : 0 },
+  return { to: 'remote', type: 'state', pid: PID, id: Math.random().toString(36).slice(2), ts: Date.now(), S: ST, M, pl: { name: PL_NAME[ST.playlist], idx: PLAYLISTS[ST.playlist] ? plIdx % PLAYLISTS[ST.playlist].length : -1, n: PLAYLISTS[ST.playlist] ? PLAYLISTS[ST.playlist].length : 0 },
     pats: PAT.map(p => ({ id: p.id, name: p.name, cat: p.cat, lv: p.lv, q: p.q, v: p.v })), expOrder: EXP_ORDER, expCore: EXP_CORE, expMin: Object.fromEntries(EXP.map(p => [p.id, expMin(p)])), pls: PL_NAME, defs: DEF, presets: PRESETS, room: ROOM, fbN: FB_N, fbAck: FB_ACK.slice(0, 60) };
 }
 let lastPush = 0;
