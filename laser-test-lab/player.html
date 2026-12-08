@@ -24,6 +24,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #bench td.c{font-weight:600}
 #qbox{position:fixed;left:50%;top:10px;transform:translateX(-50%);max-width:min(760px,60vw);background:rgba(20,16,6,.86);border:1px solid #5a4a1a;border-radius:10px;padding:8px 14px;font-size:14px;line-height:1.5;color:#ffe9b0;display:none;text-align:center}
 #qbox b{font-size:22px;color:#fff;display:block}#qbox small{color:#b9a77a;font-size:12px}
+#roomPanel{position:fixed;right:10px;bottom:10px;background:rgba(8,10,16,.88);border:1px solid #2b4a35;border-radius:8px;padding:8px 10px;font-size:12px}
+#roomPanel button{background:#18202c;color:#d6dbe4;border:1px solid #2b3545;border-radius:5px;padding:3px 7px;font-size:11px;margin:3px 2px 0 0;cursor:pointer;font-family:inherit}
 #toast{position:fixed;right:14px;top:14px;background:#14301f;color:#7dffae;padding:8px 12px;border-radius:6px;font-size:12px;display:none}
 .hidden{display:none!important}
 </style></head>
@@ -44,14 +46,16 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
     <button data-a="bench">전체 패턴 수치표</button><br>
     <b style="color:#ffd27a;font-size:11px">진단 실험</b> <button data-a="expSheet">실험 진행표</button><button data-a="expZip">실험 ILDA 묶음(ZIP)</button><button data-a="nextStep">다음 변형 ▶</button>
   </div>
-  <div class="sec">폰·다른 기기 리모트 (인터넷 경유)</div>
-  <div style="display:flex;gap:10px;align-items:center"><div id="qr" style="background:#fff;line-height:0;border-radius:4px;flex:none"></div>
-    <div>방 코드<br><b id="roomCode" style="font-size:18px;color:#7dffae;letter-spacing:2px"></b><br><button data-a="newRoom">새 코드</button><button data-a="copyRoom">주소 복사</button></div></div>
-  <div id="roomUrl" style="font-size:10.5px;color:#7d8696;word-break:break-all;margin-top:3px"></div>
   <div class="sec">피드백 기록 (모든 기기에서 받은 것 <b id="fbN" style="color:#fff">0</b>개)</div>
   <div><button data-a="fbJson">JSON 저장</button><button data-a="fbCsv">CSV 저장</button><button data-a="fbMd">Claude용 요약 MD</button></div>
   <div id="conn">연결: -</div>
   <div id="keys">←/→ 패턴 · ↑/↓ 단계 · Space 재생 · M 보기 · B 예산 · P 점 · H 숨김 · F 전체화면 · E ILDA · R 리모트</div>
+</div>
+<div id="roomPanel">
+  <div style="font-size:11px;color:#8a93a3;margin-bottom:4px">폰 리모트 연결 (QR 찍기 또는 코드 입력)</div>
+  <div style="display:flex;gap:10px;align-items:center"><div id="qr" style="background:#fff;line-height:0;border-radius:4px;flex:none;min-width:20px;min-height:20px"></div>
+    <div>방 코드<br><b id="roomCode" style="font-size:24px;color:#7dffae;letter-spacing:3px"></b><br><button data-a="newRoom">새 코드</button><button data-a="copyRoom">주소 복사</button></div></div>
+  <div id="roomUrl" style="font-size:10px;color:#6c7586;word-break:break-all;margin-top:4px;max-width:260px"></div>
 </div>
 <div id="qbox"></div>
 <div id="bar"></div>
@@ -613,7 +617,7 @@ function updHUD() {
   $('mt').innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
   const it = curItem(); $('bar').textContent = (it ? `${PL_NAME[ST.playlist]} · ${plIdx % PLAYLISTS[ST.playlist].length + 1}/${PLAYLISTS[ST.playlist].length} · ` : '') + `${ST.playing ? '▶' : '❚❚'} ${M.name} ${M.level}단계 · ${f0(M.points)}점 · ${M.fpsEst > 500 ? '500+' : f1(M.fpsEst)}Hz · 속도 ×${ST.speed} · 밝기 ${Math.round(ST.bright*100)}%`;
   const pp = PAT[ST.pat]; if (pp.cat === 'exp' && ST.hud) { $('qbox').style.display = 'block'; $('qbox').innerHTML = `<small>진단 실험 ${EXP_ORDER.indexOf(pp.id) + 1}/${EXP_ORDER.length} · ${pp.id} ${pp.name} · 바꾸는 변수: ${pp.v}</small><b>${pp.lv[ST.level]}  (${ST.level + 1}/${pp.lv.length})</b>${pp.q}<br><small>${Math.round(M.points)}점 · 예상 ${M.fpsEst > 500 ? '500+' : M.fpsEst.toFixed(0)}Hz · 스캔 크기 ${Math.round(M.sizePct)}% · 점당 이동 ${M.avgStep.toFixed(2)}%</small>`; } else $('qbox').style.display = 'none';
-  $('hud').classList.toggle('hidden', !ST.hud); $('bar').classList.toggle('hidden', !ST.hud);
+  $('hud').classList.toggle('hidden', !ST.hud); $('roomPanel').classList.toggle('hidden', !ST.hud); $('bar').classList.toggle('hidden', !ST.hud);
 }
 
 // ───────── 루프
@@ -750,7 +754,7 @@ function action(a, arg) {
     case 'fullscreen': if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); else document.exitFullscreen(); break;
   }
 }
-document.querySelectorAll('#hud button[data-a]').forEach(b => b.onclick = () => action(b.dataset.a));
+document.querySelectorAll('#hud button[data-a],#roomPanel button[data-a]').forEach(b => b.onclick = () => action(b.dataset.a));
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return; const k = e.key;
   if (k === 'ArrowRight') action('next'); else if (k === 'ArrowLeft') action('prev'); else if (k === 'ArrowUp') action('levelUp'); else if (k === 'ArrowDown') action('levelDown');
