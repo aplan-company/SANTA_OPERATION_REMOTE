@@ -52,9 +52,9 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
   <div id="keys">←/→ 패턴 · ↑/↓ 단계 · Space 재생 · M 보기 · B 예산 · P 점 · H 숨김 · F 전체화면 · E ILDA · R 리모트</div>
 </div>
 <div id="roomPanel">
-  <div style="font-size:11px;color:#8a93a3;margin-bottom:4px">폰 리모트 연결 (QR 찍기 또는 코드 입력)</div>
+  <div style="font-size:11px;color:#8a93a3;margin-bottom:4px">폰 리모트 (인터넷 <span id="relSt">-</span>)</div>
   <div style="display:flex;gap:10px;align-items:center"><div id="qr" style="background:#fff;line-height:0;border-radius:4px;flex:none;min-width:20px;min-height:20px"></div>
-    <div>방 코드<br><b id="roomCode" style="font-size:24px;color:#7dffae;letter-spacing:3px"></b><br><button data-a="newRoom">새 코드</button><button data-a="copyRoom">주소 복사</button></div></div>
+    <div><b style="font-size:15px;color:#7dffae">자동 연결</b><br><span style="color:#8a93a3;font-size:11px">폰으로 QR을 찍거나<br>리모트 링크만 열면 바로 연결</span><br><button data-a="copyRoom">리모트 주소 복사</button></div></div>
   <div id="roomUrl" style="font-size:10px;color:#6c7586;word-break:break-all;margin-top:4px;max-width:260px"></div>
 </div>
 <div id="qbox"></div>
@@ -64,11 +64,12 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 <script>
 'use strict';
 // ═════ 공통 (재생·리모트 둘 다 들어감) — build.py가 /*SHARED*/ 자리에 넣음 ═════
-const BUILD = '20261208023415';
+const BUILD = '20261208024004';
 // 앱 안 브라우저(카톡 등)가 옛 버전을 캐시로 보여 주면, 최신 파일을 직접 받아 버전이 다르면 새 주소로 다시 엶
 if (/^https?:/.test(location.protocol) && !/^(localhost|127\.|\d+\.\d+\.\d+\.\d+)/.test(location.hostname)) {
   fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { const m = t.match(/const BUILD = '(\d+)'/); if (m && m[1] !== BUILD && new URLSearchParams(location.search).get('v') !== m[1]) { const u = new URL(location.href); u.searchParams.set('v', m[1]); location.replace(u.toString()); } }).catch(() => {});
 }
+const FIXED_ROOM = 'APLANNYLZR01';   // 고정 연결 채널 (방 코드 입력 없음)
 const PAGES_BASE = 'https://aplan-company.github.io/SANTA_OPERATION_REMOTE/laser-test-lab/';
 const ROOM_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const newRoom = () => { const r = crypto.getRandomValues(new Uint8Array(6)); return [...r].map(b => ROOM_ABC[b % ROOM_ABC.length]).join(''); };
@@ -754,8 +755,7 @@ function action(a, arg) {
     case 'presetSave': { if (!arg || !arg.name) break; const S2 = {}; SYNC_KEYS.forEach(k => S2[k] = ST[k]); PRESETS[String(arg.name).slice(0, 40)] = { S: S2, ts: Date.now() }; savePresets(); pushState(true); toast(`프리셋 저장: ${arg.name}`); break; }
     case 'presetLoad': { const p = PRESETS[arg]; if (p) action('applySettings', Object.assign({}, p.S, { _name: arg })); break; }
     case 'presetDel': { delete PRESETS[arg]; savePresets(); pushState(true); break; }
-    case 'remote': window.open((/player\.html$/.test(location.pathname) ? 'remote.html' : encodeURIComponent('!NY_레이저_테스트_리모트.html')) + '?room=' + ROOM, 'nyLaserRemote', 'width=430,height=920'); break;
-    case 'newRoom': ROOM = newRoom(); try { localStorage.setItem('ny-laser-room', ROOM); } catch (e) {} showRoom(); Relay.start(ROOM, 'p', onMsg); break;
+    case 'remote': window.open((/player\.html$/.test(location.pathname) ? 'remote.html' : encodeURIComponent('!NY_레이저_테스트_리모트.html')) + '', 'nyLaserRemote', 'width=430,height=920'); break;
     case 'copyRoom': navigator.clipboard.writeText(remoteURL()).then(() => toast('리모트 주소 복사됨'), () => toast('복사 실패')); break;
     case 'fbJson': case 'fbCsv': case 'fbMd': FDB.all().then(r => { if (!r.length) return toast('피드백 기록이 아직 없어요'); fbExport(r, a.slice(2).toLowerCase()); toast(`피드백 ${r.length}개 내보냄 (다운로드 폴더)`); }); break;
     case 'fullscreen': if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); else document.exitFullscreen(); break;
@@ -809,13 +809,12 @@ setInterval(() => { $('conn').textContent = `연결: 같은 PC ${conn.bc ? 'Broa
 // ───────── 방 코드 · QR · 인터넷 릴레이 · 피드백
 let FB_N = 0; const FB_ACK = [];
 function updFb() { FDB.all().then(r => { FB_N = r.length; $('fbN').textContent = FB_N; }).catch(() => {}); }
-let ROOM = cleanRoom(new URLSearchParams(location.search).get('room')) || (() => { try { return localStorage.getItem('ny-laser-room'); } catch (e) { return ''; } })() || newRoom();
-try { localStorage.setItem('ny-laser-room', ROOM); } catch (e) {}
-function remoteURL() { const web = location.protocol === 'https:' || (location.protocol === 'http:' && !/^(localhost|127\.|\d+\.\d+\.\d+\.\d+)/.test(location.hostname)); const b = web ? location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '') : PAGES_BASE; return b + 'remote.html?room=' + ROOM + '&v=' + BUILD; }
+const ROOM = FIXED_ROOM;
+function remoteURL() { const web = location.protocol === 'https:' || (location.protocol === 'http:' && !/^(localhost|127\.|\d+\.\d+\.\d+\.\d+)/.test(location.hostname)); const b = web ? location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '') : PAGES_BASE; return b + 'remote.html?v=' + BUILD; }
 let QRLIB = null;
 function drawQR(u) { const go = () => { try { const q = qrcode(0, 'M'); q.addData(u); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 3, margin: 3 }); } catch (e) { $('qr').innerHTML = ''; } };
   if (window.qrcode) return go(); if (QRLIB) return; QRLIB = document.createElement('script'); QRLIB.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js'; QRLIB.onload = go; document.head.appendChild(QRLIB); }
-function showRoom() { $('roomCode').textContent = ROOM; const u = remoteURL(); $('roomUrl').textContent = u; drawQR(u); }
+function showRoom() { const u = remoteURL(); setInterval(() => { const e = $('relSt'); if (e) e.textContent = Relay.status; }, 1000); $('roomUrl').textContent = u; drawQR(u); }
 showRoom(); updFb(); Relay.start(ROOM, 'p', onMsg);
 updHUD();
 </script>

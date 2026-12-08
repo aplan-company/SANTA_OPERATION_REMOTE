@@ -50,8 +50,7 @@ input[type=text]{background:#0a0e14;color:#7dffae;border:1px solid #2b3545;borde
 <h1>뉴욕편 레이저 테스트 · 리모트</h1>
 <div class="card">
   <h2>연결</h2>
-  <div class="row" style="align-items:center"><span style="color:#aab2c0;font-size:13px">방 코드</span><input type="text" id="roomIn" maxlength="12" autocomplete="off"><button id="roomGo" style="flex:none">연결</button></div>
-  <div class="hint">재생 화면 <b>오른쪽 아래</b>의 방 코드를 넣고 [연결]을 누르면(또는 그 QR을 폰 카메라로 찍으면) 인터넷으로 어디서든 연결됩니다. 같은 PC·같은 브라우저면 코드 없이도 바로 됩니다.</div>
+  <div class="hint">입력할 것 없이 자동 연결됩니다. 재생 화면을 열어 두고 이 리모트만 열면 돼요 (인터넷 필요).</div>
 </div>
 <div class="card">
   <div id="st">연결 확인 중…</div>
@@ -173,11 +172,12 @@ input[type=text]{background:#0a0e14;color:#7dffae;border:1px solid #2b3545;borde
 <script>
 'use strict';
 // ═════ 공통 (재생·리모트 둘 다 들어감) — build.py가 /*SHARED*/ 자리에 넣음 ═════
-const BUILD = '20261208023415';
+const BUILD = '20261208024004';
 // 앱 안 브라우저(카톡 등)가 옛 버전을 캐시로 보여 주면, 최신 파일을 직접 받아 버전이 다르면 새 주소로 다시 엶
 if (/^https?:/.test(location.protocol) && !/^(localhost|127\.|\d+\.\d+\.\d+\.\d+)/.test(location.hostname)) {
   fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { const m = t.match(/const BUILD = '(\d+)'/); if (m && m[1] !== BUILD && new URLSearchParams(location.search).get('v') !== m[1]) { const u = new URL(location.href); u.searchParams.set('v', m[1]); location.replace(u.toString()); } }).catch(() => {});
 }
+const FIXED_ROOM = 'APLANNYLZR01';   // 고정 연결 채널 (방 코드 입력 없음)
 const PAGES_BASE = 'https://aplan-company.github.io/SANTA_OPERATION_REMOTE/laser-test-lab/';
 const ROOM_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const newRoom = () => { const r = crypto.getRandomValues(new Uint8Array(6)); return [...r].map(b => ROOM_ABC[b % ROOM_ABC.length]).join(''); };
@@ -354,7 +354,6 @@ function onState(m) {
   if (m.expOrder) { window._expOrder = m.expOrder; window._expCore = m.expCore; window._expMin = m.expMin; }
   if (m.pats && (!built || PATS.length !== m.pats.length)) { PATS = m.pats; build(); }
   if (m.fbAck) { const n = FB_ACK.size; m.fbAck.forEach(id => FB_ACK.add(id)); if (FB_ACK.size !== n) renderFb(); }
-  if (m.room && !$('roomIn').value) $('roomIn').value = m.room;
   if (built) refresh();
 }
 if (bc) bc.onmessage = e => { if (e.data && e.data.to === 'remote') onState(e.data); };
@@ -410,20 +409,17 @@ $('bGalvo').onclick = () => set('galvo', !(S && S.galvo));
 
 setInterval(() => {
   const age = Date.now() - lastState;
-  const via = [SERVER ? '로컬 서버' : '', Relay.room ? `인터넷(방 ${Relay.room}: ${Relay.status})` : '', '같은 PC'].filter(Boolean).join(' · ');
-  $('st').innerHTML = (!lastState ? `<span id="wait">${Relay.room ? `재생 화면 기다리는 중… 재생 화면 오른쪽 아래 방 코드가 <b>${Relay.room}</b>인지 확인하세요` : '위 칸에 재생 화면 오른쪽 아래의 방 코드를 넣고 [연결]을 누르세요 (또는 QR로 열기)'}</span>` : age < 3000 ? `● 재생 화면 연결됨` : `<span id="wait">재생 HTML 응답 없음 (${Math.round(age / 1000)}초)</span>`) + `<br><span class="hint">경로: ${via}</span>`;
+  const via = [SERVER ? '로컬 서버' : '', Relay.room ? `인터넷 (${Relay.status})` : '', '같은 PC'].filter(Boolean).join(' · ');
+  $('st').innerHTML = (!lastState ? `<span id="wait">재생 화면 기다리는 중… PC에서 재생 링크가 열려 있는지 확인하세요</span>` : age < 3000 ? `● 재생 화면 연결됨` : `<span id="wait">재생 HTML 응답 없음 (${Math.round(age / 1000)}초)</span>`) + `<br><span class="hint">경로: ${via}</span>`;
   if (!lastState || age > 3000) send({ type: 'hello' });
 }, 1000);
-$('how').innerHTML = '연결 방법: ① 같은 PC·같은 브라우저 = 자동 ② 다른 기기(폰 등) = 재생 화면의 QR을 찍거나 방 코드 입력 (인터넷 필요, 내용은 방 코드로 암호화) ③ 인터넷이 안 되는 현장 = 재생 PC에서 !NY_레이저_테스트_폰연결.bat 실행 후 창에 나온 주소를 폰에서 열기 (같은 와이파이).';
+$('how').innerHTML = '연결 방법: ① 같은 PC·같은 브라우저 = 자동 ② 다른 기기(폰 등) = 리모트 링크만 열면 자동 (인터넷 필요) ③ 인터넷이 안 되는 현장 = 재생 PC에서 !NY_레이저_테스트_폰연결.bat 실행 후 창에 나온 주소를 폰에서 열기 (같은 와이파이).';
 if (!HTTP) { try { const v = localStorage.getItem(CH + ':toRemote'); if (v) onState(JSON.parse(v)); } catch (e) {} send({ type: 'hello' }); }
 if (HTTP) (async () => { try { const r = await fetch(location.origin + '/ping', { cache: 'no-store' }); if (r.ok && (await r.text()).trim() === 'ok') { SERVER = location.origin;
   (async function poll() { try { const r = await fetch(SERVER + '/state', { cache: 'no-store' }); const j = await r.json(); if (j && j.type === 'state') onState(j); } catch (e) {} setTimeout(poll, 250); })(); } } catch (e) {} })();
 // 방 코드 → 인터넷 릴레이
 const onRelay = m => { if (m && m.to === 'remote') onState(m); };
-function joinRoom(code) { code = cleanRoom(code); if (!code) return; $('roomIn').value = code; try { localStorage.setItem('ny-laser-remote-room', code); } catch (e) {} Relay.start(code, 'r', onRelay).then(() => setTimeout(() => send({ type: 'hello' }), 1500)); }
-$('roomGo').onclick = () => joinRoom($('roomIn').value);
-$('roomIn').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom($('roomIn').value); });
-{ const q = cleanRoom(new URLSearchParams(location.search).get('room')); let ls = ''; try { ls = localStorage.getItem('ny-laser-remote-room') || ''; } catch (e) {} if (q || ls) joinRoom(q || ls); }
+Relay.start(FIXED_ROOM, 'r', onRelay).then(() => setTimeout(() => send({ type: 'hello' }), 1500));
 
 // ───────── 피드백
 const FB = { v: '', tags: new Set(), score: 0, photos: [] };
