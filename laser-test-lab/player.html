@@ -64,6 +64,11 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 <script>
 'use strict';
 // ═════ 공통 (재생·리모트 둘 다 들어감) — build.py가 /*SHARED*/ 자리에 넣음 ═════
+const BUILD = '20261208023415';
+// 앱 안 브라우저(카톡 등)가 옛 버전을 캐시로 보여 주면, 최신 파일을 직접 받아 버전이 다르면 새 주소로 다시 엶
+if (/^https?:/.test(location.protocol) && !/^(localhost|127\.|\d+\.\d+\.\d+\.\d+)/.test(location.hostname)) {
+  fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { const m = t.match(/const BUILD = '(\d+)'/); if (m && m[1] !== BUILD && new URLSearchParams(location.search).get('v') !== m[1]) { const u = new URL(location.href); u.searchParams.set('v', m[1]); location.replace(u.toString()); } }).catch(() => {});
+}
 const PAGES_BASE = 'https://aplan-company.github.io/SANTA_OPERATION_REMOTE/laser-test-lab/';
 const ROOM_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const newRoom = () => { const r = crypto.getRandomValues(new Uint8Array(6)); return [...r].map(b => ROOM_ABC[b % ROOM_ABC.length]).join(''); };
@@ -806,7 +811,7 @@ let FB_N = 0; const FB_ACK = [];
 function updFb() { FDB.all().then(r => { FB_N = r.length; $('fbN').textContent = FB_N; }).catch(() => {}); }
 let ROOM = cleanRoom(new URLSearchParams(location.search).get('room')) || (() => { try { return localStorage.getItem('ny-laser-room'); } catch (e) { return ''; } })() || newRoom();
 try { localStorage.setItem('ny-laser-room', ROOM); } catch (e) {}
-function remoteURL() { const web = location.protocol === 'https:' || (location.protocol === 'http:' && !/^(localhost|127\.|\d+\.\d+\.\d+\.\d+)/.test(location.hostname)); const b = web ? location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '') : PAGES_BASE; return b + 'remote.html?room=' + ROOM; }
+function remoteURL() { const web = location.protocol === 'https:' || (location.protocol === 'http:' && !/^(localhost|127\.|\d+\.\d+\.\d+\.\d+)/.test(location.hostname)); const b = web ? location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '') : PAGES_BASE; return b + 'remote.html?room=' + ROOM + '&v=' + BUILD; }
 let QRLIB = null;
 function drawQR(u) { const go = () => { try { const q = qrcode(0, 'M'); q.addData(u); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 3, margin: 3 }); } catch (e) { $('qr').innerHTML = ''; } };
   if (window.qrcode) return go(); if (QRLIB) return; QRLIB = document.createElement('script'); QRLIB.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js'; QRLIB.onload = go; document.head.appendChild(QRLIB); }

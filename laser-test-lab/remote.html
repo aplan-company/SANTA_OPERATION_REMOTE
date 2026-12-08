@@ -51,7 +51,7 @@ input[type=text]{background:#0a0e14;color:#7dffae;border:1px solid #2b3545;borde
 <div class="card">
   <h2>연결</h2>
   <div class="row" style="align-items:center"><span style="color:#aab2c0;font-size:13px">방 코드</span><input type="text" id="roomIn" maxlength="12" autocomplete="off"><button id="roomGo" style="flex:none">연결</button></div>
-  <div class="hint">재생 화면 왼쪽의 방 코드(또는 QR)를 넣으면 인터넷으로 어디서든 연결됩니다. 같은 PC·같은 브라우저면 코드 없이도 바로 됩니다.</div>
+  <div class="hint">재생 화면 <b>오른쪽 아래</b>의 방 코드를 넣고 [연결]을 누르면(또는 그 QR을 폰 카메라로 찍으면) 인터넷으로 어디서든 연결됩니다. 같은 PC·같은 브라우저면 코드 없이도 바로 됩니다.</div>
 </div>
 <div class="card">
   <div id="st">연결 확인 중…</div>
@@ -168,10 +168,16 @@ input[type=text]{background:#0a0e14;color:#7dffae;border:1px solid #2b3545;borde
   <div class="hint" style="margin-top:6px">.ild 파일은 재생 PC의 다운로드 폴더에 저장됩니다 (ILDA 포맷 5, 2D 트루컬러). 폰에서 눌러도 저장은 재생 PC에서 됩니다.</div>
 </div>
 <div class="hint" id="how"></div>
+<div class="hint" id="ver" style="margin-top:8px;text-align:right"></div>
 
 <script>
 'use strict';
 // ═════ 공통 (재생·리모트 둘 다 들어감) — build.py가 /*SHARED*/ 자리에 넣음 ═════
+const BUILD = '20261208023415';
+// 앱 안 브라우저(카톡 등)가 옛 버전을 캐시로 보여 주면, 최신 파일을 직접 받아 버전이 다르면 새 주소로 다시 엶
+if (/^https?:/.test(location.protocol) && !/^(localhost|127\.|\d+\.\d+\.\d+\.\d+)/.test(location.hostname)) {
+  fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { const m = t.match(/const BUILD = '(\d+)'/); if (m && m[1] !== BUILD && new URLSearchParams(location.search).get('v') !== m[1]) { const u = new URL(location.href); u.searchParams.set('v', m[1]); location.replace(u.toString()); } }).catch(() => {});
+}
 const PAGES_BASE = 'https://aplan-company.github.io/SANTA_OPERATION_REMOTE/laser-test-lab/';
 const ROOM_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const newRoom = () => { const r = crypto.getRandomValues(new Uint8Array(6)); return [...r].map(b => ROOM_ABC[b % ROOM_ABC.length]).join(''); };
@@ -473,6 +479,7 @@ function renderPresets() {
 $('psSave').onclick = () => { const n = $('psName').value.trim() || `설정 ${new Date().toLocaleTimeString().slice(0, 8)}`; if (!S) { $('saveInfo').textContent = '재생 화면과 연결된 뒤에 저장할 수 있어요.'; return; } const S2 = Object.assign({}, S); delete S2.hud; PRES[n] = { S: S2, ts: Date.now() }; try { localStorage.setItem('ny-laser-remote-presets', JSON.stringify(PRES)); } catch (e) {} act('presetSave', { name: n }); $('psName').value = ''; renderPresets(); $('saveInfo').textContent = `프리셋 '${n}' 저장됨`; MSG_UNTIL = Date.now() + 3000; };
 $('bReset').onclick = () => { const b = $('bReset'); if (b.dataset.arm) { act('resetSettings'); b.dataset.arm = ''; b.textContent = '기본값으로 되돌리기'; } else { b.dataset.arm = 1; b.textContent = '한 번 더 누르면 기본값 (패턴·단계는 유지)'; setTimeout(() => { b.dataset.arm = ''; b.textContent = '기본값으로 되돌리기'; }, 4000); } };
 renderPresets();
+$('ver').textContent = '버전 ' + BUILD;
 setInterval(() => { if (SAVED_AT && Date.now() > MSG_UNTIL) $('saveInfo').textContent = `자동 저장됨 · ${new Date(SAVED_AT).toLocaleTimeString()} (재생 PC + 이 리모트). 새로 고치거나 다시 연결해도 그대로 남아요.`; }, 1000);
 </script>
 </body></html>
